@@ -129,3 +129,7 @@ Ruckelt es, senkt das Spiel die Auflösung von selbst.
 ## Fremde Bestandteile
 three.js r160 (MIT), Schriften Lilita One und Baloo 2 (SIL Open Font License).
 Fotos von Wikimedia Commons unter freien Lizenzen, einzeln aufgeführt in credits.js und in der App unter Minispiele > Bildnachweise.
+
+## Lizenz
+
+Der eigene Teil von Winter Party steht unter der [MIT-Lizenz](LICENSE). Für Fotos, Schriften und Bibliotheken gelten eigene Lizenzen, siehe [THIRD_PARTY.md](THIRD_PARTY.md).
