@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows-Version: eine einzelne .exe, läuft mit dem .NET Framework, das zu Windows gehört. Bauen: dotnet build -c Release -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <RootNamespace>WinterParty</RootNamespace>
+    <AssemblyName>WinterParty</AssemblyName>
+    <Product>Winter Party</Product>
+    <AssemblyTitle>Winter Party</AssemblyTitle>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <GenerateSupportedRuntime>true</GenerateSupportedRuntime>
+    <DebugType>none</DebugType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- dieselbe Versionsnummer wie die Android-App -->
+    <Gradle>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/../app/build.gradle'))</Gradle>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($(Gradle), 'versionName "([0-9.]+)"').Groups[1].Value)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <Www>$(MSBuildProjectDirectory)\..\app\src\main\assets\www</Www>
+    <WwwZip>$(MSBuildProjectDirectory)\obj\www.zip</WwwZip>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" GeneratePathProperty="true" />
+    <Reference Include="System.IO.Compression" />
+  </ItemGroup>
+  <!-- Spiel und Hilfsdateien stecken in der .exe -->
+  <Target Name="PackGame" BeforeTargets="AssignTargetPaths">
+    <ZipDirectory SourceDirectory="$(Www)" DestinationFile="$(WwwZip)" Overwrite="true" />
+    <ItemGroup>
+      <EmbeddedResource Include="$(WwwZip)" LogicalName="www.zip" />
+      <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\lib\net462\Microsoft.Web.WebView2.Core.dll" LogicalName="Microsoft.Web.WebView2.Core.dll" />
+      <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\lib\net462\Microsoft.Web.WebView2.WinForms.dll" LogicalName="Microsoft.Web.WebView2.WinForms.dll" />
+      <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" LogicalName="loader.x64" />
+      <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x86\native\WebView2Loader.dll" LogicalName="loader.x86" />
+      <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-arm64\native\WebView2Loader.dll" LogicalName="loader.arm64" />
+    </ItemGroup>
+  </Target>
+</Project>

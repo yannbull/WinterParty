@@ -1,0 +1,131 @@
+# Winter Party
+
+Brettspiel-Party für Samsung-Handys und -Tablets (Android 8 oder neuer), 2 bis 4 Figuren,
+reihum an einem Gerät, gegen den Computer oder mit mehreren Geräten im selben WLAN oder über Bluetooth. Braucht kein Internet.
+
+## Im WLAN spielen
+1. Alle installieren dieselbe Version der App und verbinden sich mit demselben WLAN (kein Gast-WLAN).
+2. Eine Person tippt auf "Mehrere Geräte" und "Spiel hosten".
+3. Die anderen tippen auf "Mehrere Geräte" und wählen das gefundene Spiel. Erscheint es nicht,
+   die beim Host angezeigte Adresse eintippen. Die letzte Zahl genügt.
+4. Der Host startet. Freie Plätze übernimmt auf Wunsch der Computer.
+
+Wer die Verbindung verliert, wird automatisch gespielt und kommt von selbst zurück. Der Host muss die
+App geöffnet lassen. Technik: TCP-Port 47810, Suche per UDP-Port 47811.
+
+## Über Bluetooth spielen
+Geht ohne WLAN, ab Android 10. Alle tippen auf "Mehrere Geräte" und dann auf "Bluetooth", erlauben die Abfrage und
+bleiben im selben Raum. Eine Person hostet, die anderen wählen das gefundene Spiel. Koppeln ist nicht nötig.
+Technik (BtLink.java): Der Host sendet eine Bluetooth-LE-Kennung, die Daten laufen gepackt über einen L2CAP-Kanal.
+
+## Windows
+WinterParty.exe ist dasselbe Spiel für Windows 10 und 11 und spielt im WLAN mit der Android-App zusammen, ohne Bluetooth.
+Eine einzelne Datei ohne Installation, der Spielstand liegt in %LOCALAPPDATA%\WinterParty. F11 wechselt zwischen Fenster und Vollbild.
+Quelltext im Ordner windows, bauen mit `dotnet build windows -c Release`. Version und Spieldateien kommen aus dem Android-Projekt.
+Nach jeder Änderung am Spiel APK und .exe neu bauen, damit beide zusammenpassen.
+
+## Ausprobieren am PC
+`app/src/main/assets/www/index.html` im Browser öffnen.
+
+## Auf das Samsung-Gerät bringen
+1. Android Studio installieren und diesen Ordner öffnen. Gradle und SDK lädt es beim ersten Mal selbst.
+2. Am Gerät: Einstellungen > Telefoninfo (Tablet: Info zu Tablet) > Softwareinformationen,
+   siebenmal auf "Buildnummer" tippen. Danach unter Entwickleroptionen "USB-Debugging" einschalten.
+3. Gerät per USB verbinden, oben auswählen und auf Run klicken.
+   Eine APK zum Weitergeben entsteht über das Menü Build, Eintrag zum Erzeugen von APKs.
+
+## APK ohne Android Studio bauen
+In PowerShell in diesem Ordner:
+```powershell
+$env:JAVA_HOME = "$env:LOCALAPPDATA\Android\jdk-17"
+.\gradlew.bat assembleDebug
+```
+Ergebnis: app\build\outputs\apk\debug\app-debug.apk
+
+## Aufbau (app/src/main/assets/www/js)
+| Datei | Inhalt |
+|---|---|
+| graphics.js | Grafikstufen Normal und Hoch |
+| board.js | Felder, Wege, Sternplätze, Preise |
+| world.js | 3D-Landschaft und Deko |
+| characters.js | Figuren, Mützen und Würfel |
+| fx.js | Schnee-Effekte, fliegende Münzen, Schlitten |
+| game.js | Spielablauf, Kamera, Bedienung |
+| events.js | Geschenke und Ereignisse mit Animationen |
+| items.js | Items, Inventar, Shop |
+| extras.js | Fallen, Frostkopf, brüchiges Eis, Geheimgang, Finale, Siegerehrung, Emojis |
+| looks.js | Auswahl von Figur und Mütze |
+| help.js | Erklärungen im Pausenmenü |
+| net.js | WLAN- und Bluetooth-Spiel: Abgleich zwischen den Geräten |
+| lobby.js | Oberfläche für Hosten und Beitreten |
+| audio.js | Klänge und Musik |
+| mg_dorfplatz.js | Kulissen: Dorfplatz der Quiz- und Köpfchenspiele, Eismeer für „Wahr oder falsch“ |
+| fotos.js | Fotos und Antworten für „Was ist das?“ |
+| passt.js | Runden für „Was passt nicht?“ mit Fotos und Begründung |
+| preise.js | Fragen für „Was kostet das?“ mit Foto, Preis und Erklärung |
+| sortieren.js | Listen für „Sortieren“ |
+| minigames.js | Grundgerüst der Minispiele: Ablauf, Bühne, Steuerung, Belohnung (mit Anleitung für neue Spiele) |
+| mg_action.js | Action- und Teamspiele |
+| mg_quiz.js | Quiz- und Köpfchenspiele |
+| mg_ruhig.js | Gemütliche Spiele ohne Zeitdruck: Memory, Glückswürfeln, Früher oder später |
+| mg_buzzer.js | Quizspiele, bei denen man zuerst einen Buzzer drückt |
+| mg_tippen.js | Quizspiele, bei denen alle gleichzeitig antworten |
+| mg_raten.js | „Was kostet das?“ und „Sortieren“ |
+| mg_murmel.js | Murmelbahn und Neigungssteuerung |
+| mg_golf.js | Minigolf: Bahnen, Ballphysik und Park |
+| mg_bomben.js | Bomben legen und Felder färben |
+| mg_heiss.js | Heiße Bombe mit den begehbaren Häusern |
+| mg_schnee.js | Schneeballschlacht: Schneeburg, Iglus, Eisteiche und Extras |
+| mg_rodeln.js | Schlittenrennen: Kurven, Hügel und die gemischten Streckenabschnitte |
+| mg_hof.js | Kulissen dafür und fürs Puzzle: Burghof, Marktplatz, Malerhof, Werktisch |
+| mg_puzzle.js | Puzzle mit der Liste der geeigneten Fotos |
+| mg_zone.js | Laserflucht und Neonspur samt düsterer Kulisse |
+| questions.js, wissen.js | Alle Fragen, neue einfach hinten anfügen |
+| credits.js | Urheber und Lizenzen der Fotos im Ordner img |
+
+## Ablauf
+Zuerst würfeln alle gleichzeitig um die Reihenfolge, die höchste Zahl beginnt. Bei Gleichstand wird unter den Betroffenen neu gewürfelt.
+
+## Felder
+Münze +3, Rot -3, Geschenk = Überraschung, Ausrufezeichen = Ereignis (auf dem See: Rutschpartie).
+Lawine: alle im markierten Gebiet verlieren 5 Münzen und rutschen zwei Felder zurück.
+Schneekanone: beschießt fünf Felder, Getroffene verlieren 5 Münzen.
+Schlittentaxi: kostenlos zu einer anderen Haltestelle fliegen.
+Sack mit Fragezeichen: ein zufälliges Item. Einkaufstasche: Shop, öffnet auch beim Vorbeigehen.
+Es liegen immer zwei Sterne aus. Einer kostet 25 Münzen und zieht danach um.
+Die Sterne liegen immer weit auseinander: Mindestabstände STAR_GAP und STAR_NEXT stehen in game.js.
+
+## Minispiele
+Nach jeder Runde kommt eines von 38 Minispielen, erst nach allen passenden wiederholt sich eines.
+Münzen nach Platz: 10, 6, 3, 1 (RULES.mini in board.js), bei Gleichstand geteilt. Teamspiele: Sieger je 8, Verlierer je 2.
+Riesenschneeball: Gewinnt die Kugel, bekommt sie 10 und die anderen je 2, sonst die Gejagten je 6 und die Kugel 2.
+Die Fragen erscheinen Wort für Wort zum Mitlesen, die Zeit läuft erst danach. Tempo: `Lesen` in minigames.js.
+Bei den Quizspielen mit Buzzer sehen auf jedem Gerät alle die Antworten, tippen kann nur, wer gedrückt hat.
+Vor jedem Minispiel kann man statt "Los geht's" eine Testrunde wählen. Will das mindestens einer, spielen alle bis zu 60 Sekunden zur Probe, danach kommt wieder die Erklärung.
+Über "Minispiele" auf dem Titelbild lassen sich einzelne abwählen oder üben, im WLAN wählt der Host in der Lobby aus. Spielen mehrere an einem Gerät, bekommt jeder einen eigenen Bereich zum Steuern.
+
+## Items
+Höchstens fünf im Inventar, eines pro Zug vor dem Würfeln: Doppelwürfel, Schneeball,
+Münzmagnet, Tauschstab, Sternschlitten. Der Schutzschild muss aktiviert werden, hält zwei Runden
+und wehrt darin einen Treffer ab. Der Schneeball kostet die getroffene Figur bis zu 5 Münzen, ohne dass man sie bekommt.
+Der Münzmagnet nimmt allen je 5 Münzen oder einer Figur so viel wie von allen zusammen.
+Dazu die ausgefallenen: Diebeshandschuh, Eisblock, Rentier-Entführung, Wundertüte, Duell-Glocke (Minispiel zu zweit),
+Mautschranke, Sternenkompass und Spiegel. Ihr Ablauf steht in sonderitems.js.
+Namen, Preise und Häufigkeit stehen in items.js.
+
+## Extras
+- Frostkopf: ein Schneemann, der nach jeder Runde weiterzieht und Münzen schenkt oder nimmt.
+- Geheimgang: zwei Höhlen im Gebirge, Zutritt nur mit Schlüssel, mit Schatztruhe.
+- Brüchiges Eis: Beim zweiten Überqueren bricht der See und ist drei Runden gesperrt.
+- Finale: In den letzten drei Runden ist es Nacht, Münzfelder zählen doppelt, Sterne kosten nur 12 Münzen.
+- Siegerehrung: Bonussterne für die meisten Schritte, die meisten Items und das größte Pech.
+- Emojis im WLAN, acht Figuren und acht Mützen, alles von Anfang an dabei.
+Die Zahlen dazu stehen in EXTRA (extras.js).
+
+## Grafik
+Auf dem Titelbild wählbar: Normal für alle Geräte, Hoch für starke Tablets. Jedes Gerät hat seine eigene Einstellung.
+Ruckelt es, senkt das Spiel die Auflösung von selbst.
+
+## Fremde Bestandteile
+three.js r160 (MIT), Schriften Lilita One und Baloo 2 (SIL Open Font License).
+Fotos von Wikimedia Commons unter freien Lizenzen, einzeln aufgeführt in credits.js und in der App unter Minispiele > Bildnachweise.

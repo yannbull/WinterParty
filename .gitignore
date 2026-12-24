@@ -1,0 +1,16 @@
+# Vom Bauen erzeugt
+.gradle/
+.idea/
+build/
+bin/
+obj/
+.vs/
+
+# Nur auf diesem PC gültig oder geheim
+local.properties
+*.jks
+*.keystore
+
+# Fertige Programme (lassen sich jederzeit neu bauen)
+*.apk
+/WinterParty.exe
