@@ -21,7 +21,7 @@
         I.forEach((x, i) => { if (!s.f[i] && x.a && x.a.q === s.i && Number.isFinite(x.a.v)) { s.v[i] = clamp(Math.round(x.a.v), lo, lo + SPAN); s.f[i] = !!x.a.f; } });
         if (s.t > TIME || s.f.every(Boolean)) {
           s.ph = 'r'; s.t = 0; const p = Q(s).price, d = s.v.map(v => (v === null ? Infinity : +off(v, p).toFixed(6)));
-          s.top = d.map(x => x < 0.105); s.got = d.map((x, i) => (x === Infinity ? 0 : [4, 2, 1, 0][d.filter(y => y < x).length] + (s.top[i] ? 2 : 0))); s.got.forEach((g, i) => { s.pts[i] += g; }); E.ev('reveal');
+          s.top = d.map(x => x < 0.105); s.got = d.map((x, i) => (x === Infinity ? 0 : ([4, 2, 1][d.filter(y => y < x).length] || 0) + (s.top[i] ? 2 : 0))); s.got.forEach((g, i) => { s.pts[i] += g; }); E.ev('reveal');
         }
       } else if (s.t > SHOW) { if (s.i + 1 >= N) return true; s.i++; s.ph = 'q'; s.t = 0; s.v.fill(null); s.f.fill(false); s.got.fill(0); s.top.fill(false); E.mem.forEach(m => { m.plan = null; }); E.ev('ask'); }
       return false;

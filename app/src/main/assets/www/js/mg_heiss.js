@@ -112,8 +112,8 @@ Object.assign(Heiss, {
 
   MiniGames.register({
     id: 'heiss', name: 'Heiße Bombe', icon: '🧨', kind: 'action', short: 'Gib die Bombe schnell weiter', ctl: { type: 'stick', btn: 'Sprinten', cls: 'unten', hint: 'Links laufen, rechts kurz sprinten. In den vier Häusern kannst du dich verstecken.' },
-    text: 'Eine Figur bekommt eine brennende Bombe. Berühre jemand anderen, dann hat der sie. Lauf weg oder versteck dich in einem der Häuser: Unter dem Dach sieht dich von draußen niemand. Je schneller die Bombe blinkt, desto knapper wird es. Wer sie beim Knall trägt, verliert eines von zwei Herzen. Wer zuletzt übrig ist, gewinnt.',
-    make: n => ({ t: 0, h: -1, l: -1, w: 1.8, b: 0, u: 0, p: MG.ring(n, 5, () => ({ life: 2, cd: 0, da: 0, st: 0, im: 0 })) }),   // h: wer die Bombe hat, l: wen es zuletzt traf, b: Restzeit, u: 0 bis 1 wie weit die Lunte ist
+    text: 'Eine Figur bekommt eine brennende Bombe. Berühre jemand anderen, dann hat der sie. Lauf weg oder versteck dich in einem der Häuser: Unter dem Dach sieht dich von draußen niemand. Je schneller die Bombe blinkt, desto knapper wird es. Wer sie beim Knall trägt, verliert ein Herz. Bis zu fünft hat jeder zwei Herzen, mit mehr Figuren nur eins. Wer zuletzt übrig ist, gewinnt.',
+    make: n => ({ t: 0, h: -1, l: -1, w: 1.8, b: 0, u: 0, p: MG.ring(n, 5, () => ({ life: n > 5 ? 1 : 2, cd: 0, da: 0, st: 0, im: 0 })) }),   // h: wer die Bombe hat, l: wen es zuletzt traf, b: Restzeit, u: 0 bis 1 wie weit die Lunte ist
     step(s, dt, I, E) {
       s.t += dt; const on = MG.alive(s);
       s.p.forEach((p, i) => {

@@ -12,7 +12,8 @@ const RULES = {
   blue: 3,
   red: 3,
   hit: 5,           // Verlust durch Lawine oder Schneekanone
-  mini: [10, 6, 3, 1]   // Münzen nach Platz im Minispiel, Teamspiele siehe MiniGames.payTeams()
+  mini: [10, 6, 3, 1],   // Münzen nach Platz im Minispiel, Teamspiele siehe MiniGames.payTeams()
+  mini8: [10, 8, 6, 4, 3, 2, 1, 1]   // dasselbe mit mehr als vier Figuren
 };
 
 const BOARD = (() => {

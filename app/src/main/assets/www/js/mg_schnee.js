@@ -109,7 +109,7 @@ Object.assign(Hof, {
 });
 
 (() => {
-  const { W, D, R, H, TH, HP, WALLS, ROUND, SPOTS } = Schnee, BODY = 0.5, FAST = 17, TIME = 90, START = [[-15.4, -8], [15.4, 8], [15.4, -8], [-15.4, 8]], TRIO = [[0.9, -10], [-15.2, 8.2], [15.6, 7.6]], FULL = WALLS.map(() => HP);
+  const { W, D, R, H, TH, HP, WALLS, ROUND, SPOTS } = Schnee, BODY = 0.5, FAST = 17, TIME = 90, START = [[-15.4, -8], [15.4, 8], [15.4, -8], [-15.4, 8], [0.9, -10], [-0.9, 10], [-15.6, 0], [15.6, 0]], TRIO = [[0.9, -10], [-15.2, 8.2], [15.6, 7.6]], FULL = WALLS.map(() => HP);
   // m: Zustand der Mauern, 0 = weg
   const once = (p, m) => {
     for (const [x, z, q] of ROUND) { const dx = p.x - x, dz = p.z - z, e = q + BODY; if (Math.abs(dx) >= e || Math.abs(dz) >= e) continue; const d = Math.hypot(dx, dz) || 0.01; if (d < e) { p.x += dx / d * (e - d); p.z += dz / d * (e - d); } }

@@ -18,7 +18,7 @@ namespace WinterParty
     /// </summary>
     sealed class LanLink
     {
-        const int TcpPort = 47810, UdpPort = 47811, MaxLine = 64 * 1024, MaxClients = 8, PingMs = 2500, TimeoutMs = 9000, HostId = 0;
+        const int TcpPort = 47810, UdpPort = 47811, MaxLine = 64 * 1024, MaxClients = 16, PingMs = 2500, TimeoutMs = 9000, HostId = 0;
         const string Ask = "WINTERPARTY?1", Answer = "WINTERPARTY!1\n";
 
         readonly Action<string, int, string> listener;

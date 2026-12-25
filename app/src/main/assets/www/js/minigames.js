@@ -5,7 +5,7 @@
 // an die Mitspieler. Diese schicken nur ihre Eingaben und zeichnen mit draw(), was sie bekommen.
 // Darum darf step() Math.random() benutzen, aber alles für draw() muss im Zustand s stehen (nur einfache Werte).
 //
-// MiniGames.register({ id, name, icon, kind: 'action' | 'quiz' | 'buzzer' | 'team' | 'ruhig', needs: [erlaubte Spielerzahlen], max: Zeitgrenze in Sekunden (sonst 200),
+// MiniGames.register({ id, name, icon, kind: 'action' | 'quiz' | 'buzzer' | 'team' | 'ruhig', needs: [erlaubte Spielerzahlen], needsText: dasselbe in Worten, max: Zeitgrenze in Sekunden (sonst 200),
 //   short, text, ctl: { type: 'stick' | 'run' | 'pad', btn, jump: Aufschrift für einen zweiten Knopf (kommt als I.q an), hint, hold: true = I.h sagt, ob der Knopf gerade gehalten wird, tilt: true = mit Neigung steuern, cls: CSS-Klasse },
 //   clock(s) → [Sekunden übrig, Sekunden gesamt, true = steht still] oder null für den Zeitbalken [data-bar] in panel(), live(s, el) ändert panel() bei jedem Bild,
 //   moving(s) → true wenn ein Spiel vom Typ 'pad' gerade flüssige 60 Bilder braucht,
@@ -38,10 +38,10 @@ const MiniGames = {
   },
   // Münzen nach Platz. Bei Gleichstand wird der gemeinsame Anteil geteilt
   payout(points) {
-    const order = points.map((_, i) => i).sort((a, b) => points[b] - points[a]), coins = [], places = [];
+    const table = points.length > 4 ? RULES.mini8 : RULES.mini, order = points.map((_, i) => i).sort((a, b) => points[b] - points[a]), coins = [], places = [];
     for (let i = 0; i < order.length;) {
       let k = i; while (k < order.length && points[order[k]] === points[order[i]]) k++;
-      const sum = RULES.mini.slice(i, k).reduce((a, b) => a + b, 0), each = Math.max(1, Math.floor(sum / (k - i)));
+      const sum = table.slice(i, k).reduce((a, b) => a + b, 0), each = Math.max(1, Math.floor(sum / (k - i)));
       for (let j = i; j < k; j++) { coins[order[j]] = each; places[order[j]] = i + 1; } i = k;
     }
     return { coins, places };
@@ -119,7 +119,7 @@ class MiniStage {
     if (!MiniStage.fx) MiniStage.fx = new Effects(s); this.fx = MiniStage.fx; this.fx.scene = s; this.fx.clear(); s.add(this.fx.mesh);
     this.walk = players.map(() => 0); this.last = players.map(() => null);
     this.chars = players.map(p => {
-      const key = [p.character, p.hat, p.color].join(), pool = MiniStage.cache; let m = pool.get(key); if (!m) { if (pool.size > 11) pool.clear(); pool.set(key, m = makeCharacter(p.character, p.color, p.hat)); }
+      const key = [p.character, p.hat, p.color].join(), pool = MiniStage.cache; let m = pool.get(key); if (!m) { if (pool.size > 23) pool.clear(); pool.set(key, m = makeCharacter(p.character, p.color, p.hat)); }
       m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1); m.visible = true; m.body.position.set(0, 0, 0); m.body.rotation.set(0, 0, 0); m.body.scale.setScalar(1); s.add(m); return m;
     });
     this.rings = players.map(p => { const r = new THREE.Mesh(MiniStage.ringGeo ||= new THREE.TorusGeometry(0.82, 0.09, 8, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: p.color })); s.add(r); return r; });
@@ -147,14 +147,14 @@ class MiniStage {
     b.at(x, 0, z, rot, s); for (let i = 0; i < 9; i++) b.add(GEO.cyl, i % 2 ? 0xffffff : 0xe0263c, [0, 0.15 + i * 0.3, 0], [0, 0, 0], [0.2, 0.3, 0.2]);
     for (let i = 0; i < 6; i++) b.add(new THREE.TorusGeometry(0.55, 0.2, 8, 4, Math.PI / 6 + 0.02), i % 2 ? 0xffffff : 0xe0263c, [0.55, 2.69, 0], [0, 0, i * Math.PI / 6]);
   }
-  // Figur zeichnen: Laufhüpfen, Ring am Boden, Pfeil über der eigenen Figur
+  // Figur zeichnen: Laufhüpfen, Ring am Boden, Pfeil über der eigenen Figur. o.unit: Maßstab, wenn das Spielfeld verkleinert gezeichnet wird
   place(i, p, dt, o = {}) {
-    const m = this.chars[i], l = this.last[i], y = p.y || 0, moved = l ? Math.hypot(p.x - l.x, p.z - l.z) : 0; this.last[i] = { x: p.x, z: p.z };
-    this.walk[i] += moved; const v = dt > 0 ? moved / dt : 0; m.visible = !o.hide; m.position.set(p.x, y, p.z); m.rotation.y = p.r || 0;
+    const m = this.chars[i], l = this.last[i], y = p.y || 0, moved = l ? Math.hypot(p.x - l.x, p.z - l.z) : 0, e = o.unit || 1; this.last[i] = { x: p.x, z: p.z };
+    this.walk[i] += moved; const v = dt > 0 ? moved / dt : 0; m.visible = !o.hide; m.position.set(p.x * e, y * e, p.z * e); m.rotation.y = p.r || 0;
     m.body.position.y = o.still || y > 0.05 ? 0 : Math.abs(Math.sin(this.walk[i] * 1.7)) * 0.32 * Math.min(1, v / 3); m.body.rotation.z = o.still ? 0 : Math.sin(this.walk[i] * 1.7) * 0.09 * Math.min(1, v / 3);
-    m.body.rotation.x = o.lean || 0; m.scale.set(1, o.flat || 1, 1);
-    this.rings[i].visible = !o.hide && !o.noRing && y > -0.3; this.rings[i].position.set(p.x, (o.ground || 0) + 0.05, p.z);
-    this.arrows[i].visible = this.arrows[i].on && !o.hide && y > -1; this.arrows[i].position.set(p.x, y + 3.1 * (o.flat || 1) + (o.up || 0) + Math.sin(this.time * 5) * 0.14, p.z);
+    m.body.rotation.x = o.lean || 0; m.scale.set(e, (o.flat || 1) * e, e);
+    this.rings[i].visible = !o.hide && !o.noRing && y > -0.3; this.rings[i].position.set(p.x * e, (o.ground || 0) + 0.05, p.z * e); if (e !== 1) this.rings[i].scale.setScalar(e);
+    this.arrows[i].visible = this.arrows[i].on && !o.hide && y > -1; this.arrows[i].position.set(p.x * e, (y + 3.1 * (o.flat || 1) + (o.up || 0)) * e + Math.sin(this.time * 5) * 0.14, p.z * e);
   }
   // c: { x, y, z, w, d, pitch } passt einen Ausschnitt ein, oder { from: [x,y,z], to: [x,y,z] }
   view(c, dt) {
@@ -294,7 +294,7 @@ class MiniRun {
     if (Tilt.on && this.game && this.game.ctl.tilt && this.humans.length === 1) { if (!this.tilting) this.buildPads(); if (this.st.ph !== 'play') Tilt.zero(); const I = this.inputs[this.humans[0].index]; I.x = Tilt.x; I.y = Tilt.y; }
     if (this.host) {
       this.acc += dt; while (this.acc >= MG.STEP) { this.acc -= MG.STEP; this.tick(MG.STEP); }
-      if (Net.role === 'host' && performance.now() - this.sent > 48) { this.sent = performance.now(); Net.sendMini(this.key, this.st); }
+      if (Net.role === 'host' && performance.now() - this.sent > (Net.bt && Net.guests.size > 3 ? 90 : 48)) { this.sent = performance.now(); Net.sendMini(this.key, this.st); }
     } else { if (performance.now() - this.sent > (this.inputs.some(I => I.x || I.y) ? 60 : 300)) this.flush(); if (this.st && this.st.ph === 'play' && this.game && this.game.ahead) this.game.ahead(this.st.s, dt); }
     if (!this.game) { w.render(real, this.app.cam.target, this.app.cam.dist); return; }
     const G = this.stage, g = this.game; G.time += dt; this.view = mgBlend(this.view, this.st.s, 1 - Math.exp(-dt * (this.host ? 34 : 17)));
@@ -303,6 +303,7 @@ class MiniRun {
     g.draw(G, this.view, dt); G.fx.update(dt); G.view(g.camera(G, this.view), dt); this.hud(); w.render(real, G.cam.to, G.dist);
   }
   show([, type, x, y, z, i]) {
+    const e = this.stage.unit; if (e) { x *= e; y *= e; z *= e; }
     if (this.game.onEvent && this.game.onEvent(this.stage, type, i, x, y, z)) return; const f = MG_FX[type]; if (!f) return; const p = this.players[i];
     if (f[0] && !(['coal', 'out'].includes(type) && p && !p.local)) Sound.play(f[0], i);
     if (f[1] !== undefined) this.stage.fx.burst(new THREE.Vector3(x, y, z), f[2], { color: f[1], speed: 4.5, size: 0.2 }); if (f[3]) this.stage.shake = Math.max(this.stage.shake || 0, f[3]);
@@ -402,10 +403,10 @@ Object.assign(Game.prototype, {
   setOff(off) { this.off = off; this.savePrefs(); if (Net.role === 'host') { Net.lobby.off = [...off]; Net.pushLobby(); } this.drawMinis(); },
   drawMinis() {
     const pickMode = this.miniMode !== 'ueben', all = MiniGames.list.length, on = all - this.off.length, L = Net.lobby;
-    const n = L ? (L.bots ? 4 : L.seats.filter(Boolean).length) : this.kinds.filter(k => k !== 'aus').length;
+    const n = L ? this.lanCount() : this.kinds.filter(k => k !== 'aus').length;
     for (const m of ['wahl', 'ueben']) $('mode-' + m).setAttribute('aria-pressed', m === this.miniMode);
     $('mini-alle').hidden = $('mini-keine').hidden = !pickMode; $('mini-alle').disabled = on === all; $('mini-keine').disabled = !on; $('traininglist').classList.toggle('wahl', pickMode);
-    $('minihint').textContent = !pickMode ? 'Tippe auf ein Spiel, um es zu üben.' : !on ? 'Ihr spielt ohne Minispiele.' : n > 1 && !MiniGames.fits(n, this.off).length ? `Zu ${n === 2 ? 'zweit' : n === 3 ? 'dritt' : 'viert'} geht keines davon, bitte noch eins anschalten.` : `${on} von ${all} kommen im Spiel vor.${Hits.online === false && !this.off.includes('song') ? ' Guess the Song fällt aus, weil das Internet fehlt.' : ''}`;
+    $('minihint').textContent = !pickMode ? 'Tippe auf ein Spiel, um es zu üben.' : !on ? 'Ihr spielt ohne Minispiele.' : n > 1 && !MiniGames.fits(n, this.off).length ? `Zu ${['zweit', 'dritt', 'viert', 'fünft', 'sechst', 'siebt', 'acht'][n - 2]} geht keines davon, bitte noch eins anschalten.` : `${on} von ${all} kommen im Spiel vor.${Hits.online === false && !this.off.includes('song') ? ' Guess the Song fällt aus, weil das Internet fehlt.' : ''}`;
     for (const b of $('traininglist').querySelectorAll('.gruppe')) {
       const list = this.groupOf(b.dataset.kind), off = b.dataset.kind === 'bonus' ? this.noBonus : this.off, n = list.filter(id => !off.includes(id)).length;
       b.disabled = !pickMode; if (pickMode) b.setAttribute('aria-checked', n === list.length ? 'true' : n ? 'mixed' : 'false'); else b.removeAttribute('aria-checked'); b.lastElementChild.textContent = pickMode ? `${n} von ${list.length}` : '';
@@ -417,7 +418,7 @@ Object.assign(Game.prototype, {
   setupTraining() {
     const head = (k, t) => `<button type="button" class="gruppe" role="checkbox" data-kind="${k}"><b>${t}</b><small></small></button>`;
     const names = { action: 'Action', team: 'Team', quiz: 'Quiz und Köpfchen', buzzer: 'Quiz mit Buzzer', ruhig: 'Gemütlich' };
-    $('traininglist').innerHTML = `<div id="bonuswahl" hidden>${head('bonus', 'Bonussterne am Ende')}<div class="minigrid">${BONUS.map(([k, t, , e, s]) => `<button type="button" data-bonus="${k}"><i>${e}</i><span>${t}<small>${s}</small></span></button>`).join('')}</div></div>` + Object.entries(names).map(([k, t]) => `${head(k, t)}<div class="minigrid">${MiniGames.list.filter(g => g.kind === k).map(g => `<button type="button" data-id="${g.id}"><i>${g.icon}</i><span>${g.name}${MiniGames.badge(g.id)}${g.needs ? `<small>nur zu ${g.needs.map(n => ({ 2: 'zweit', 3: 'dritt', 4: 'viert' })[n]).join(' oder ')}</small>` : ''}${g.note ? `<small>${g.note}</small>` : ''}</span></button>`).join('')}</div>`).join('');
+    $('traininglist').innerHTML = `<div id="bonuswahl" hidden>${head('bonus', 'Bonussterne am Ende')}<div class="minigrid">${BONUS.map(([k, t, , e, s]) => `<button type="button" data-bonus="${k}"><i>${e}</i><span>${t}<small>${s}</small></span></button>`).join('')}</div></div>` + Object.entries(names).map(([k, t]) => `${head(k, t)}<div class="minigrid">${MiniGames.list.filter(g => g.kind === k).map(g => `<button type="button" data-id="${g.id}"><i>${g.icon}</i><span>${g.name}${MiniGames.badge(g.id)}${g.needs ? `<small>${g.needsText}</small>` : ''}${g.note ? `<small>${g.note}</small>` : ''}</span></button>`).join('')}</div>`).join('');
     $('credits').addEventListener('toggle', () => { $('creditlist').innerHTML = PHOTO_CREDITS.map(([f, a, l]) => `<li>${esc(f.replaceAll('_', ' '))}: ${esc(a)}, ${esc(l)}</li>`).join('') + TIER_CREDITS; }, { once: true });
     const tap = (id, f) => $(id).addEventListener('click', e => { Sound.start(); Sound.play('tap'); f(e); });
     tap('training-open', () => this.openMinis()); tap('trainingback', () => this.closeMinis()); for (const m of ['wahl', 'ueben']) tap('mode-' + m, () => this.openMinis(m));
@@ -434,7 +435,7 @@ Object.assign(Game.prototype, {
   },
   async practice(id) {
     const g = MiniGames.get(id), run = ++this.run; let list = this.kinds.map((k, i) => ({ ...this.looks[i], isBot: k !== 'mensch', on: k !== 'aus' })).filter(p => p.on), n = list.length;
-    const ok = g.needs || [2, 3, 4]; if (!ok.includes(n)) n = ok.find(x => x > n) || ok[ok.length - 1];
+    const ok = (g.needs || [2, 3, 4]).filter(x => x < 5); if (!ok.includes(n)) n = ok.find(x => x > n) || ok[ok.length - 1];
     list = list.slice(0, n); for (const c of CHARACTERS.keys()) if (list.length < n && !list.some(p => p.char === c)) list.push({ char: c, hat: defaultHat(c), isBot: true }); if (list.every(p => p.isBot)) list[0].isBot = false;
     const players = list.map((p, index) => { const c = CHARACTERS[p.char]; return { index, name: c.name, character: c.id, hat: p.hat, color: c.color, isBot: p.isBot, local: !p.isBot }; });
     try {

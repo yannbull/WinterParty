@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Winter Party</title>
-<meta name="claude:search" content="Ein 3D-Brettspiel für zwei bis vier Figuren auf einer großen verschneiten Weihnachtsinsel, im Stil von Party-Brettspielen. Man würfelt, sammelt Münzen, wählt Wege durch Dorf, Berg und über einen zugefrorenen See, zum Eisschloss oder zum Hafen und kauft Sterne. Nach jeder Runde kommt eines von 29 Minispielen, von der Schneeballschlacht über die Murmelbahn bis zum Quiz mit Buzzer. Items aus dem Shop helfen, Lawinen und Schneekanonen treffen mehrere Felder. Spielbar gegen den Computer oder reihum an einem Gerät, in der Android-App auch im WLAN. Party game, board game, Christmas map.">
+<meta name="claude:search" content="Ein 3D-Brettspiel für zwei bis acht Figuren auf einer großen verschneiten Weihnachtsinsel, im Stil von Party-Brettspielen. Man würfelt, sammelt Münzen, wählt Wege durch Dorf, Berg und über einen zugefrorenen See, zum Eisschloss oder zum Hafen und kauft Sterne. Nach jeder Runde kommt eines von 29 Minispielen, von der Schneeballschlacht über die Murmelbahn bis zum Quiz mit Buzzer. Items aus dem Shop helfen, Lawinen und Schneekanonen treffen mehrere Felder. Spielbar gegen den Computer oder zu viert reihum an einem Gerät, in der App mit mehreren Geräten zu acht im WLAN. Party game, board game, Christmas map.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#1b2158">
 <link rel="stylesheet" href="style.css">
@@ -54,7 +54,7 @@
     <div class="row"><button type="button" id="lobbyback" class="small">Verlassen</button><h2 id="lobbytitle"></h2><p id="lobbyinfo"></p></div>
     <div id="seats"></div>
     <div class="row"><h2 id="lrl">Runden</h2><div id="lanrounds" role="group" aria-labelledby="lrl"></div><button type="button" id="lanminis" class="small"></button></div>
-    <div class="row go"><button type="button" id="fill" class="big quiet"></button><button type="button" id="lanstart" class="big"></button></div>
+    <div class="row go"><div id="fillbox"><h2 id="lfi">Computer</h2><div id="fill" class="seg" role="group" aria-labelledby="lfi"></div></div><button type="button" id="lanstart" class="big"></button></div>
   </section>
 </main>
 <div id="storm"></div>

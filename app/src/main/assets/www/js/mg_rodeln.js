@@ -126,7 +126,7 @@ Object.assign(Rodeln, {
     id: 'schlitten', name: 'Schlitten\u00adrennen', icon: '🛷', kind: 'action', short: 'Als Erstes ins Ziel', ctl: { type: 'stick', btn: 'Springen', hint: 'Links lenken, rechts springen.' },
     text: 'Rast den kurvigen Berg hinunter ins Ziel. Weicht Bäumen und rollenden Schneekugeln aus und springt über Baumstämme. Gelbe Pfeile geben Schwung, über Schanzen fliegt ihr weit. Die Schlucht schafft ihr über die Schanze oder die Brücke. In Kurven zieht es euch nach außen, auf Eis lenkt es sich schwer. Die Strecke ist jedes Mal anders.',
     // sv: Tempo zur Seite, f: Restzeit eines Sturzes in die Schlucht, o: zuletzt berührtes Hindernis
-    make: n => ({ t: 0, seed: Math.floor(Math.random() * 1e6), p: Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * 2.6, y: 0, d: 0, v: 0, vy: 0, sv: 0, st: 0, f: 0, o: -1, fin: 0, tilt: 0 })) }),
+    make: n => ({ t: 0, seed: Math.floor(Math.random() * 1e6), p: Array.from({ length: n }, (_, i) => ({ x: (i - (n - 1) / 2) * Math.min(2.6, 10.6 / (n - 1)), y: 0, d: 0, v: 0, vy: 0, sv: 0, st: 0, f: 0, o: -1, fin: 0, tilt: 0 })) }),
     step(s, dt, I, E) {
       s.t += dt; const T = Rodeln.track(s.seed), { list, L } = T, lead = Math.max(...s.p.map(p => p.d));
       s.p.forEach((p, i) => {

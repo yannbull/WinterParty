@@ -15,8 +15,8 @@ Object.assign(Game.prototype, {
     const key = JSON.stringify(list); if (key === this.previewKey) return; this.previewKey = key;
     this.previews.forEach(m => this.world.scene.remove(m));
     this.previews = list.map((l, i) => {
-      const c = CHARACTERS[l.char], m = makeCharacter(c.id, c.color, l.hat), n = BOARD.nodes[0], x = n.x - 2.7 + i * 1.8;
-      m.position.set(x, Math.max(heightAt(x, 17.2), n.top) + 0.02, 17.2); m.visible = this.mode === 'title'; this.world.scene.add(m); return m;
+      const c = CHARACTERS[l.char], m = makeCharacter(c.id, c.color, l.hat), n = BOARD.nodes[0], gap = list.length > 4 ? Math.min(1.8, 9.6 / (list.length - 1)) : 1.8, x = n.x + (i - (list.length - 1) / 2) * gap, z = 17.2 - (list.length > 5 ? i % 2 * 0.9 : 0);
+      m.position.set(x, Math.max(heightAt(x, z), n.top) + 0.02, z); m.visible = this.mode === 'title'; this.world.scene.add(m); return m;
     });
   },
 

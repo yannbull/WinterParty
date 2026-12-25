@@ -81,7 +81,7 @@
       if (u < 0.72) { d.rotateX(dt * 13); d.rotateY(dt * 9); } else d.quaternion.slerp(want, 1 - Math.exp(-dt * 16)); d.position.y = 4.5 + (u < 1 ? Math.abs(Math.sin(u * Math.PI * 2.5)) * 0.8 * (1 - u) : 0);
       const bust = s.ph === 'r' && s.die === 1; Studio.draw(G, dt, i => (s.on[i] ? (bust ? -0.4 : 1) : 0.4), s.ph === 'r' ? i => (s.on[i] ? -1 : 1) : i => (s.got[i] ? 1 : 0));
     },
-    camera: () => ({ x: 0, y: 3.2, z: 0, w: 14.5, d: 10.5, pitch: 0.12 }),
+    camera: G => ({ x: 0, y: 3.2, z: 0, w: Studio.breit(G.players.length), d: 10.5, pitch: 0.12 }),
     onEvent(G, type) { const t = { roll: 'roll', land: 'dice', bust: 'bad', safe: 'star' }[type]; if (t) { Sound.play(t); return true; } },
     score: (s, i) => (s.got[i] ? `${s.pts[i]} (+${s.got[i]})` : s.ph === 'q' && s.ch[i] >= 0 ? s.pts[i] + ' ✓' : s.pts[i]), result: s => s.pts
   });

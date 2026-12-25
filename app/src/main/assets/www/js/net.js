@@ -20,7 +20,7 @@ const Rng = {
 };
 
 const Net = {
-  PROTO: 44,           // erhöhen, wenn alte und neue App-Versionen nicht mehr zusammenpassen
+  PROTO: 45,           // erhöhen, wenn alte und neue App-Versionen nicht mehr zusammenpassen
   bridge: window.LanBridge || null,
   role: null,          // null | 'host' | 'guest'
   phase: 'lobby',      // lobby | game | over
@@ -29,7 +29,8 @@ const Net = {
   id: '', name: '', ip: '',   // ip: Adresse im WLAN oder "bt:Spielnummer"
   gid: '', hostName: '',      // Kennung des Spiels, damit man genau dieses wiederfindet
   holding: false,      // Host: hat ein Spiel fortgesetzt und wartet auf die anderen
-  lobby: null,         // { gid, host, rounds, bots, off: [abgewählte Minispiele], seats: [{ id, name } | null] }
+  SEATS: 8,            // Plätze im Spiel mit mehreren Geräten, an einem Gerät bleibt es bei vier
+  lobby: null,         // { gid, host, rounds, bots: Computer füllen bis zu dieser Zahl auf (0 = keine), off: [abgewählte Minispiele], seats: [{ id, name } | null] }
 
   clean(name) { return String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 12); },
   newId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); },
@@ -37,7 +38,7 @@ const Net = {
   // --- Verbindung -------------------------------------------------------------------
   host(name, id, rounds, look, off, bt) {
     this.leave(); this.bt = !!bt; this.role = 'host'; this.name = name; this.id = id; this.phase = 'lobby'; this.guests = new Map(); this.gid = this.newId();
-    this.lobby = { gid: this.gid, host: name, rounds, bots: true, off, seats: [{ id, name, ...this.freeLook(look, []) }, null, null, null] };
+    this.lobby = { gid: this.gid, host: name, rounds, bots: 4, off, seats: [{ id, name, ...this.freeLook(look, []) }, ...Array(this.SEATS - 1).fill(null)] };
     this.openHost();
   },
   openHost() { if (this.bt) this.bridge.hostBt(this.name); else this.bridge.host(this.name + '\n' + this.gid); },

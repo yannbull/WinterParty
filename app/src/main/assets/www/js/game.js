@@ -95,11 +95,12 @@ class Game {
       tx = this.map.x; ty = 1; tz = this.map.z; pitch = 0.98; dist = fit(BOARD.view) / this.map.zoom;
     } else if (this.stage) {   // Siegerehrung
       tx = this.focus.x + (asp > 1.9 ? 4.2 : 0); ty = this.focus.y + (asp < 1 ? 0.6 : asp > 1.9 ? 0.9 : 0.2); tz = this.focus.z; pitch = 0.2; dist = asp < 1 ? 25 : 14.8;
+      if (this.players.length > 4) { const w = this.players.length * 1.8 + 1; dist = Math.max(dist, fit({ w: asp > 1.9 ? w * 1.7 : w, d: 0 })); if (asp > 1.9) tx = this.focus.x + w * 0.35; if (asp < 1) { pitch = 0.34; ty -= dist * 0.12; } }
     } else if (this.wide) {
       tx = this.wide.x; ty = 1; tz = this.wide.z; pitch = 0.92; dist = fit(this.wide);
     } else {
       tx = this.focus.x; ty = this.focus.y + 1.2; tz = this.focus.z; pitch = 0.8;
-      dist = (this.closeUp ? 11 : this.choosing ? 21 : 16) * (asp < 1 ? 1.35 : 1);
+      dist = this.closeUp > 1 ? Math.max(11, fit({ w: this.closeUp, d: 0 })) : (this.closeUp ? 11 : this.choosing ? 21 : 16) * (asp < 1 ? 1.35 : 1);   // Zahl = so breit muss es passen
     }
     const k = 1 - Math.exp(-dt * (this.mode === 'title' ? 1.6 : 4.2));
     this.camMoves = Math.abs(c.target.x - tx) + Math.abs(c.target.y - ty) + Math.abs(c.target.z - tz) + Math.abs(c.dist - dist) > 0.05;
@@ -265,6 +266,7 @@ class Game {
   drawHud(changed) {
     const rank = p => 1 + this.players.filter(q => q.stars > p.stars || (q.stars === p.stars && q.coins > p.coins)).length;
     const order = this.state.order;
+    const many = this.players.length > 4; $('players').classList.toggle('viele', many); $('players').hidden = many && (!this.state.order || !!this.stage);   // stehen alle in einer Reihe, würde die Liste einige verdecken
     $('players').innerHTML = (order ? order.map(i => this.players[i]) : this.players).map((p, i) => `<li class="${order && i === this.state.turn ? 'now' : ''}${p.away ? ' away' : ''}" style="--c:${p.color}"><i>${rank(p)}</i><img src="${this.portrait(p)}" alt=""><b>${esc(p.name)}</b><span>${ICON.star}${p.stars}</span><span class="${p === changed ? 'pop' : ''}">${ICON.coin}${p.coins}</span><span class="bag">${BAG}${p.items.length}</span>${p.shield ? `<span class="guard" title="Schild aktiv">${ITEMS.schild.svg}<em>${p.shield}</em></span>` : ''}${p.mirror ? `<span class="guard" title="Spiegel aktiv">${ITEMS.spiegel.svg}<em>${p.mirror}</em></span>` : ''}${p.frozen ? `<span class="guard" title="Eingefroren">${ITEMS.eisblock.svg}</span>` : ''}</li>`).join('') + this.inventory();
     $('round').textContent = `${this.state.finale ? 'Finale: ' : ''}Runde ${Math.min(this.state.round, this.state.rounds)} von ${this.state.rounds}`;
   }
@@ -279,8 +281,8 @@ class Game {
   spot(p, node = p.node) {
     const n = BOARD.nodes[node], mates = this.players.filter(q => q.node === node), i = mates.indexOf(p);
     if (mates.length < 2) return new THREE.Vector3(n.x, n.top, n.z);
-    const a = i / mates.length * Math.PI * 2 + 0.6;
-    return new THREE.Vector3(n.x + Math.cos(a) * 0.78, n.top, n.z + Math.sin(a) * 0.72);
+    const a = i / mates.length * Math.PI * 2 + 0.6, r = Math.max(0, mates.length - 4) * 0.12;
+    return new THREE.Vector3(n.x + Math.cos(a) * (0.78 + r), n.top, n.z + Math.sin(a) * (0.72 + r));
   }
   arrange(skip, instant) {
     return Promise.all(this.players.filter(p => p !== skip).map(p => {
@@ -340,9 +342,9 @@ class Game {
   // Vor der ersten Runde: alle würfeln, die höchste Zahl beginnt. Bei Gleichstand würfeln nur die Betroffenen erneut.
   async rollOrder(run) {
     this.drawHud(); const n = BOARD.nodes[0], all = this.players, tags = [];
-    this.focus = new THREE.Vector3(n.x, n.top, n.z + 0.4); this.closeUp = this.world.camera.aspect >= 1;
+    this.focus = new THREE.Vector3(n.x, n.top, n.z + 0.4); this.closeUp = all.length > 4 ? all.length * 1.75 + 1.6 : this.world.camera.aspect >= 1;
     await Promise.all(all.map((p, i) => {   // nebeneinander aufstellen
-      const a = p.mesh.position.clone(), x = n.x + (i - (all.length - 1) / 2) * 1.9, b = new THREE.Vector3(x, Math.max(heightAt(x, n.z + 0.4), n.top) + 0.02, n.z + 0.4);
+      const a = p.mesh.position.clone(), x = n.x + (i - (all.length - 1) / 2) * (all.length > 4 ? 1.75 : 1.9), b = new THREE.Vector3(x, Math.max(heightAt(x, n.z + 0.4), n.top) + 0.02, n.z + 0.4);
       this.turnTo(p, 0); return this.tween(0.5, t => { p.mesh.position.lerpVectors(a, b, t); p.mesh.position.y += Math.sin(t * Math.PI); });
     })); this.check(run);
     this.showCard('Wer fängt an?', 'Alle würfeln. Die höchste Zahl beginnt.'); await this.wait(1.9); this.check(run); $('card').hidden = true;
@@ -367,9 +369,9 @@ class Game {
       if (open.length) { this.showCard('Gleichstand!', `${open.map(i => all[i].name).join(', ')} würfeln noch einmal.`); await this.wait(2); this.check(run); $('card').hidden = true; }
     }
     const order = all.map(p => p.index).sort((a, b) => { const k = rolls[a].findIndex((v, i) => v !== rolls[b][i]); return rolls[b][k] - rolls[a][k]; });
-    this.state.order = order; order.forEach((i, place) => tag(i, `${place + 1}.`)); this.drawHud(); Sound.play('star');
+    this.state.order = order; order.forEach((i, place) => tag(i, `${place + 1}.`)); if (all.length < 5) this.drawHud(); Sound.play('star');
     this.showCard(`${all[order[0]].name} beginnt!`, `Danach: ${order.slice(1).map(i => all[i].name).join(', ')}`);
-    await this.wait(2.8); this.check(run); $('card').hidden = true; tags.forEach(l => this.unlabel(l)); dice.forEach(d => this.unprop(d)); this.closeUp = false; await this.arrange(null);
+    await this.wait(2.8); this.check(run); $('card').hidden = true; tags.forEach(l => this.unlabel(l)); dice.forEach(d => this.unprop(d)); this.closeUp = false; this.drawHud(); await this.arrange(null);
   }
 
   // Alle genannten Figuren dürfen gleichzeitig drücken. Liefert je Figur ein Versprechen

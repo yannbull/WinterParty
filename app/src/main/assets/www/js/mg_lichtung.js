@@ -112,10 +112,11 @@ const Lichtung = {
     const t = this.tex = new THREE.CanvasTexture(c); t.keep = true; this.texN = n; this.grass = grass.slice(0, -ice || undefined); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = HIGH ? 16 : 4; return t;
   },
 
-  // things: Hindernisse [Art, x, z, Winkel, halbe Länge, Radius]
-  build(G, homes, things, R) {
+  // things: Hindernisse [Art, x, z, Winkel, halbe Länge, Radius]. e: Maßstab, mit dem das Spielfeld gezeichnet wird, die Kulisse bleibt gleich
+  build(G, homes, things, R, e = 1) {
+    if (e !== 1) { homes = homes.map(([x, z]) => [x * e, z * e]); things = things.map(([k, x, z, ...o]) => [k, x * e, z * e, ...o]); R *= e; }
     const n = homes.length, r = seeded(31 + n), { w, flat, taken } = this.kit();
-    G.solid(b => things.forEach(([kind, x, z, a, l, w]) => { b.at(x, 0, z, a); this[kind](b, l, w, r); }));
+    G.solid(b => things.forEach(([kind, x, z, a, l, w]) => { b.at(x, 0, z, a, e); this[kind](b, l, w, r); }));
 
     w.house(-8.6, -14.2, 0.18, 1.15, 0xd9655b, 0x1f7a5a); w.house(8.8, -14.4, -0.2, 1.15, 0xe8b25a, 0x9c2f3d); w.stall(17.2, -5.4, -0.75, 0xe0263c); w.snowman(16, 0.8, 1.05, -0.7, 0x2a7be0); w.snowman(-3.9, -12.4, 0.9, 0.5, 0xe0263c);
     const lamps = [[-13.6, -10.3], [-4.8, -10.4], [4.8, -10.4], [13.6, -10.3], [-14.6, 1.2], [14.6, 5.6]]; lamps.forEach(l => w.lamp(...l));
@@ -158,7 +159,7 @@ const Lichtung = {
     }), { flat: true });
     homes.forEach(([x, z], i) => {
       flat(x, z); for (let k = 0; k < 22; k++) { const a = (k + r() * 0.4) / 22 * 6.283, s = 0.17 + r() * 0.08; this.stone(b, Math.cos(a) * (R + 0.12), Math.sin(a) * (R + 0.12), s, s * 1.15, s, r, k); }
-      const side = Math.abs(x) > 1, fx = side ? Math.sign(x) * 12.9 : 2.7, fz = side ? z : 9.7, c = G.players[i].color; flat(fx, fz); b.add(GEO.cyl, 0x8d6547, [0, 1.5, 0], [0, 0, 0], [0.07, 3, 0.07]).add(GEO.ball, 0xffc62e, [0, 3.05, 0], [0, 0, 0], 0.13); this.drift(b, 0, 0, 0.5, 0.45, 0.2);
+      const side = Math.abs(x) > 8, fx = side ? Math.sign(x) * 12.9 : x + R + 0.6, fz = side ? z : Math.sign(z) * 9.7, c = G.players[i].color; flat(fx, fz); b.add(GEO.cyl, 0x8d6547, [0, 1.5, 0], [0, 0, 0], [0.07, 3, 0.07]).add(GEO.ball, 0xffc62e, [0, 3.05, 0], [0, 0, 0], 0.13); this.drift(b, 0, 0, 0.5, 0.45, 0.2);
       const cloth = new THREE.PlaneGeometry(1.35, 0.85, 8, 1).translate(0.68, 0, 0), m = G.mesh(cloth, c, { side: THREE.DoubleSide }); m.position.set(fx, 2.5, fz); G.flags.push(m);
     });
 

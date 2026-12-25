@@ -164,10 +164,10 @@ Object.assign(Game.prototype, {
 
   // --- Siegerehrung -------------------------------------------------------------------------------------------
   async ceremony(run) {
-    this.toggleMap(false); this.clearTurnUI(); this.players.forEach(p => { p.shield = p.mirror = p.frozen = 0; }); this.state.turn = -1; this.drawHud();
-    const c = { x: -4, z: 22.5 }, base = heightAt(c.x, c.z) + 0.05, all = this.players; this.stage = true; this.focus = new THREE.Vector3(c.x, base, c.z); Sound.play('star');
+    this.toggleMap(false); this.clearTurnUI(); this.players.forEach(p => { p.shield = p.mirror = p.frozen = 0; }); this.state.turn = -1; this.stage = true; this.drawHud();
+    const c = { x: -4, z: 22.5 }, base = heightAt(c.x, c.z) + 0.05, all = this.players; this.focus = new THREE.Vector3(c.x, base, c.z); Sound.play('star');
     const jump = (p, b, d, high) => { const a = p.mesh.position.clone(); this.turnTo(p, 0); return this.tween(d, t => { p.mesh.position.lerpVectors(a, b, t); p.mesh.position.y += Math.sin(t * Math.PI) * high; }); };
-    await Promise.all(all.map((p, i) => { const x = c.x + (i - (all.length - 1) / 2) * 2; return jump(p, new THREE.Vector3(x, Math.max(base, heightAt(x, c.z)), c.z), 1.4, 5); })); this.check(run);
+    await Promise.all(all.map((p, i) => { const x = c.x + (i - (all.length - 1) / 2) * (all.length > 4 ? 1.8 : 2); return jump(p, new THREE.Vector3(x, Math.max(base, heightAt(x, c.z)), c.z), 1.4, 5); })); this.check(run);
     const extra = BONUS.filter(b => !this.state.noBonus.includes(b[0]));
     this.showCard('Siegerehrung', extra.length === 0 ? 'Wer hat gewonnen?' : extra.length === 1 ? 'Jetzt gibt es noch einen Bonusstern!' : 'Jetzt gibt es noch Bonussterne!'); await this.wait(2.4); this.check(run);
     for (const [key, title, unit] of extra) {
@@ -183,10 +183,11 @@ Object.assign(Game.prototype, {
     $('card').hidden = true;
     // Podest fährt hoch, dann springen alle vom letzten bis zum ersten Platz darauf
     const rank = this.ranking(), place = rank.map((p, i) => (i && p.stars === rank[i - 1].stars && p.coins === rank[i - 1].coins ? null : i)); place.forEach((v, i) => { if (v === null) place[i] = place[i - 1]; });
-    const X = [0, -2.1, 2.1, 4.2], HIGHS = [1.7, 1.15, 0.75, 0.25], COL = ['#ffc62e', '#cfd8ea', '#d08a4a', '#8fa0d8'], steps = rank.map((p, i) => {
-      const k = place[i], h = HIGHS[k], g = this.prop(new THREE.Group()), box = new THREE.Mesh(new THREE.BoxGeometry(2, 3, 2), new THREE.MeshStandardMaterial({ color: COL[k], roughness: 0.4 })), top = new THREE.Mesh(new THREE.BoxGeometry(2.06, 0.12, 2.06), new THREE.MeshStandardMaterial({ color: 0xffffff })); box.position.y = -1.5; top.position.y = -0.04;
+    const many = all.length > 4, W = many ? 1.72 : 2, X = many ? [0, -1, 1, -2, 2, -3, 3, -4].map(v => (v + (all.length % 2 ? 0 : 0.5)) * 1.8) : [0, -2.1, 2.1, 4.2].map(v => v + (all.length > 3 ? -1 : all.length === 2 ? 1 : 0));
+    const HIGHS = many ? [2, 1.6, 1.3, 1.08, 1.02, 0.97, 0.92, 0.88] : [1.7, 1.15, 0.75, 0.25], COL = ['#ffc62e', '#cfd8ea', '#d08a4a', '#8fa0d8'], steps = rank.map((p, i) => {
+      const k = place[i], h = HIGHS[k], g = this.prop(new THREE.Group()), box = new THREE.Mesh(new THREE.BoxGeometry(W, 3, 2), new THREE.MeshStandardMaterial({ color: COL[Math.min(k, 3)], roughness: 0.4 })), top = new THREE.Mesh(new THREE.BoxGeometry(W + 0.06, 0.12, 2.06), new THREE.MeshStandardMaterial({ color: 0xffffff })); box.position.y = -1.5; top.position.y = -0.04;
       const num = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.7), new THREE.MeshBasicMaterial({ transparent: true, map: canvasTexture(128, (q, S) => { q.fillStyle = '#1b2158'; q.font = '900 110px "Lilita One", system-ui, sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(String(k + 1), S / 2, S / 2 + 6); }) })); num.position.set(0, -0.48, 1.02);
-      box.castShadow = box.receiveShadow = true; g.add(box, top, num); return { p, g, h, x: c.x + X[i] + (all.length > 3 ? -1 : all.length === 2 ? 1 : 0) };
+      box.castShadow = box.receiveShadow = true; g.add(box, top, num); return { p, g, h, x: c.x + X[i] };
     });
     Sound.play('rumble'); await Promise.all([...all.map(p => jump(p, p.mesh.position.clone().setZ(c.z + 2.6), 0.6, 0.6)), this.tween(1.3, t => { const e = t * t * (3 - 2 * t); steps.forEach(s => s.g.position.set(s.x, base + s.h * e - 0.3 * (1 - e), c.z - 0.6)); })]); this.check(run);
     for (const s of [...steps].reverse()) { Sound.play('hop'); await jump(s.p, new THREE.Vector3(s.x, base + s.h + 0.02, c.z - 0.6), 0.7, 2.6); this.check(run); Sound.play('dice'); this.fx.burst(s.p.mesh.position, 10, { speed: 3, size: 0.18 }); await this.wait(0.25); this.check(run); }

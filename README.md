@@ -1,14 +1,16 @@
 # Winter Party
 
-Brettspiel-Party für Samsung-Handys und -Tablets (Android 8 oder neuer), 2 bis 4 Figuren,
-reihum an einem Gerät, gegen den Computer oder mit mehreren Geräten im selben WLAN oder über Bluetooth. Braucht kein Internet.
+![Die Winterkarte mit Dorf, See, Bergen, Eisschloss und Hafen](docs/karte.jpg)
+
+Brettspiel-Party für Samsung-Handys und -Tablets (Android 8 oder neuer), 2 bis 8 Figuren:
+an einem Gerät bis zu 4 (reihum oder gegen den Computer), mit mehreren Geräten im selben WLAN oder über Bluetooth bis zu 8. Braucht kein Internet.
 
 ## Im WLAN spielen
 1. Alle installieren dieselbe Version der App und verbinden sich mit demselben WLAN (kein Gast-WLAN).
 2. Eine Person tippt auf "Mehrere Geräte" und "Spiel hosten".
 3. Die anderen tippen auf "Mehrere Geräte" und wählen das gefundene Spiel. Erscheint es nicht,
    die beim Host angezeigte Adresse eintippen. Die letzte Zahl genügt.
-4. Der Host startet. Freie Plätze übernimmt auf Wunsch der Computer.
+4. Der Host startet. Bis zu acht Geräte können mitspielen. Auf Wunsch füllen Computer auf 4, 6 oder 8 Figuren auf.
 
 Wer die Verbindung verliert oder geht, wird vom Computer gespielt und kann jederzeit zurück: von selbst, solange die App offen ist,
 sonst über "Zurück ins Spiel" auf dem Titelbild. Fällt der Host aus, warten die anderen bis zu 15 Minuten. Er setzt das Spiel genauso
@@ -106,7 +108,7 @@ Die Sterne liegen immer weit auseinander: Mindestabstände STAR_GAP und STAR_NEX
 
 ## Minispiele
 Nach jeder Runde kommt eines von 42 Minispielen, erst nach allen passenden wiederholt sich eines.
-Münzen nach Platz: 10, 6, 3, 1 (RULES.mini in board.js), bei Gleichstand geteilt. Teamspiele: Sieger je 8, Verlierer je 2.
+Münzen nach Platz: 10, 6, 3, 1 (RULES.mini in board.js), ab fünf Figuren 10, 8, 6, 4, 3, 2, 1, 1 (RULES.mini8), bei Gleichstand geteilt. Teamspiele: Sieger je 8, Verlierer je 2.
 Riesenschneeball: Gewinnt die Kugel, bekommt sie 10 und die anderen je 2, sonst die Gejagten je 6 und die Kugel 2.
 Die Fragen erscheinen Wort für Wort zum Mitlesen, die Zeit läuft erst danach. Tempo: `Lesen` in minigames.js.
 Bei den Quizspielen mit Buzzer sehen auf jedem Gerät alle die Antworten, tippen kann nur, wer gedrückt hat.

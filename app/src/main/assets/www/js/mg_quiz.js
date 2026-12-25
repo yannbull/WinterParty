@@ -7,8 +7,10 @@ const fmt = n => Number(n).toLocaleString('de-DE', { useGrouping: Math.abs(n) >=
 
 // Gemeinsame Bühne: Figuren auf Eispodesten, Kulisse aus mg_dorfplatz.js
 const Studio = {
+  gap: n => (n > 4 ? 14.2 / (n - 1) : 3),   // Abstand der Podeste
+  breit: n => Math.max(14.5, Studio.gap(n) * (n - 1) + 3.2),   // Bildbreite, in die alle passen
   build(G) {
-    const n = G.players.length; Dorfplatz.build(G); G.posts = G.players.map((p, i) => { const m = G.solid(b => { b.add(MG.disc, 0xd9effc, [0, -1.5, 0], [0, 0, 0], [1.05, 3, 1.05]).add(MG.disc, p.color, [0, -0.06, 0], [0, 0, 0], [1.12, 0.14, 1.12]); }, { rough: 0.35 }); m.position.set((i - (n - 1) / 2) * 3, 0.4, 0); return m; });
+    const n = G.players.length, k = Math.min(1, Studio.gap(n) / 2.35); Dorfplatz.build(G); G.posts = G.players.map((p, i) => { const m = G.solid(b => { b.add(MG.disc, 0xd9effc, [0, -1.5, 0], [0, 0, 0], [1.05, 3, 1.05]).add(MG.disc, p.color, [0, -0.06, 0], [0, 0, 0], [1.12, 0.14, 1.12]); }, { rough: 0.35 }); m.position.set((i - (n - 1) / 2) * Studio.gap(n), 0.4, 0); m.scale.set(k, 1, k); return m; });
     G.high = G.players.map(() => 0.4);
   },
   // mood: 1 freut sich, -1 ärgert sich
@@ -17,7 +19,7 @@ const Studio = {
   draw(G, dt, height, mood) {
     Dorfplatz.draw(G); G.players.forEach((p, i) => { G.high[i] += (height(i) - G.high[i]) * Math.min(1, dt * 4); const m = G.posts[i], v = mood ? mood(i) : 0; m.position.y = G.high[i]; G.place(i, { x: m.position.x, y: G.high[i], z: 0, r: 0 }, dt, { still: true, noRing: true }); this.feel(G, G.chars[i].body, v); });
   },
-  camera: () => ({ x: 0, y: 3.4, z: 0, w: 14.5, d: 10.5, pitch: 0.12 })
+  camera: G => ({ x: 0, y: 3.4, z: 0, w: Studio.breit(G.players.length), d: 10.5, pitch: 0.12 })
 };
 const bar = (left, all) => { MiniGames.bar = [left, all]; return '<div class="mg-bar"><i data-bar></i></div>'; };   // bewegt wird er in minigames.js, timeBar()
 // Vier Antwortknöpfe. Teilen sich mehrere ein Gerät, stehen die Antworten oben und jeder hat A bis D
@@ -81,7 +83,7 @@ MiniGames.register({
     s.t += dt; const [, sol, min, max] = QUESTIONS.schaetz[s.qs[s.i]];
     if (s.ph === 'q') {
       I.forEach((x, i) => { if (!s.f[i] && x.a && x.a.q === s.i && Number.isFinite(x.a.v)) { s.v[i] = clamp(x.a.v, min, max); s.f[i] = !!x.a.f; } });
-      if (s.t > 20 || s.f.every(Boolean)) { s.ph = 'r'; s.t = 0; const off = s.v.map(v => (v === null ? Infinity : Math.abs(v - sol))); s.got = off.map(o => (o === Infinity ? 0 : [4, 2, 1, 0][off.filter(q => q < o).length])); s.got.forEach((g, i) => { s.pts[i] += g; }); E.ev('reveal'); }
+      if (s.t > 20 || s.f.every(Boolean)) { s.ph = 'r'; s.t = 0; const off = s.v.map(v => (v === null ? Infinity : Math.abs(v - sol))); s.got = off.map(o => (o === Infinity ? 0 : [4, 2, 1][off.filter(q => q < o).length] || 0)); s.got.forEach((g, i) => { s.pts[i] += g; }); E.ev('reveal'); }
     } else if (s.t > 5) { if (s.i + 1 >= s.qs.length) return true; s.i++; s.ph = 'q'; s.t = 0; s.v.fill(null); s.f.fill(false); s.got.fill(0); E.mem.forEach(m => { m.plan = null; }); E.ev('ask'); }
     return false;
   },
@@ -155,7 +157,7 @@ MiniGames.register({
     },
     draw(G, s, dt) { const on = lit(s); G.bells.forEach((g, i) => { const m = g.m.material, k = i === on ? 1 : 0; m.emissiveIntensity += (k * 1.3 - m.emissiveIntensity) * Math.min(1, dt * 18); g.rotation.z = Math.sin(G.time * 13) * 0.32 * Math.min(1, m.emissiveIntensity); g.scale.setScalar(1 + m.emissiveIntensity * 0.12); }); Studio.draw(G, dt, i => (s.p[i].out ? 0.32 : 0.9), i => (s.p[i].out ? 0 : s.res[i] === 1 ? 1 : s.res[i] === 2 ? -1 : 0)); },
     onEvent(G, type, i) { if (type === 'tick') { if (G.players[i].local) Sound.play('star'); return true; } if (type === 'coal') { if (G.players[i].local) Sound.play('bad'); return true; } },
-    camera: () => ({ x: 0, y: 3.9, z: 0, w: 14.5, d: 11.5, pitch: 0.1 }), score: (s, i) => (s.p[i].out ? `raus bei ${s.p[i].out}` : s.ph === 'in' ? `${s.n[i]}/${s.seq.length}` : 'dabei'), result: s => s.p.map(p => p.out || s.seq.length + 1)
+    camera: G => ({ x: 0, y: 3.9, z: 0, w: Studio.breit(G.players.length), d: 11.5, pitch: 0.1 }), score: (s, i) => (s.p[i].out ? `raus bei ${s.p[i].out}` : s.ph === 'in' ? `${s.n[i]}/${s.seq.length}` : 'dabei'), result: s => s.p.map(p => p.out || s.seq.length + 1)
   });
 })();
 
@@ -214,7 +216,7 @@ MiniGames.register({
     build(G) {
       G.trees(Array.from({ length: 26 }, (_, i) => [(i - 12.5) * 2.1 + Math.sin(i * 9) * 0.7, -10.5 - (i * 7 % 5) * 1.5, 1.2 + (i * 3 % 4) * 0.25]));
       G.solid(b => { b.add(GEO.box, 0x5a6178, [0, 0.01, 0], [0, 0, 0], [70, 0.05, 8.4]); for (const z of [-1, 1]) { b.add(GEO.box, 0xffffff, [0, 0.12, z * 4.45], [0, 0, 0], [70, 0.3, 0.6]); for (let x = -34; x < 35; x += 3) b.add(GEO.box, 0xf3f6ff, [x, 0.045, z * 1.25], [0, 0, 0], [1.5, 0.02, 0.16]); } }, { flat: true });
-      G.posts = G.players.map((p, i) => { const x = (i - (G.players.length - 1) / 2) * 3.1; G.solid(b => b.at(x, 0, -6.6).add(MG.disc, 0xd9effc, [0, 0.35, 0], [0, 0, 0], [1.05, 0.7, 1.05]).add(MG.disc, p.color, [0, 0.72, 0], [0, 0, 0], [1.12, 0.12, 1.12])); return x; });
+      const many = G.players.length, k = many > 4 ? 0.93 : 1; G.posts = G.players.map((p, i) => { const x = (i - (many - 1) / 2) * (many > 4 ? Studio.gap(many) : 3.1); G.solid(b => b.at(x, 0, -6.6).add(MG.disc, 0xd9effc, [0, 0.35, 0], [0, 0, 0], [1.05 * k, 0.7, 1.05 * k]).add(MG.disc, p.color, [0, 0.72, 0], [0, 0, 0], [1.12 * k, 0.12, 1.12 * k])); return x; });
       G.zoo = {}; for (const k of ALL) G.zoo[k] = G.solid(b => animal(b.at(), k), { keep: true }); G.herd = null;
     },
     draw(G, s, dt) {

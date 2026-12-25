@@ -16,10 +16,11 @@ const Bomben = (() => {
 })();
 
 (() => {
-  const { C, R, T, N, W, D, X, Z, DIR, at, go, solid, put, reach, rock, spiral } = Bomben, PR = 0.52, HALF = 0.76, FUSE = 2.4, FIRE = 0.55, ICE = 60, EACH = 0.3, CORNER = { 2: [0, N - 1], 3: [0, C - 1, N - 1], 4: [0, C - 1, N - C, N - 1] };
+  const { C, R, T, N, W, D, X, Z, DIR, at, go, solid, put, reach, rock, spiral } = Bomben, PR = 0.52, HALF = 0.76, FUSE = 2.4, FIRE = 0.55, ICE = 60, EACH = 0.3, CORNER = { 2: [0, N - 1], 3: [0, C - 1, N - 1], 4: [0, C - 1, N - C, N - 1] }, H = 4 * C, M = (C - 1) / 2;
+  Object.assign(CORNER, { 5: [...CORNER[4], M], 6: [...CORNER[4], M, N - 1 - M], 7: [...CORNER[4], M, H, H + C - 1], 8: [...CORNER[4], M, N - 1 - M, H, H + C - 1] });   // dazu die Mitten der Ränder
   const pace = p => 4.4 + p.sp * 0.55, own = (s, i) => s.b.filter(b => b.o === i).length;
   function field(n) {
-    const g = Array.from({ length: N }, (_, k) => (rock(k) ? '#' : Math.random() < 0.72 ? 'k' : '.')); for (const k of [0, C - 1, N - C, N - 1]) { g[k] = '.'; for (const d of DIR) { const q = go(k, d); if (q >= 0) g[q] = '.'; } } return g.join('');
+    const g = Array.from({ length: N }, (_, k) => (rock(k) ? '#' : Math.random() < 0.72 ? 'k' : '.')); for (const k of CORNER[Math.max(4, n)]) { g[k] = '.'; for (const d of DIR) { const q = go(k, d); if (q >= 0) g[q] = '.'; } } return g.join('');
   }
   // Figur aus Felsen, Kisten und Bomben herausschieben
   function push(s, p, i) {
@@ -88,7 +89,7 @@ const Bomben = (() => {
       // Feuer: je Feld drei Bälle, dazu ein rußiger Fleck, der langsam vergeht
       const fire = n => { const m = new THREE.InstancedMesh(GEO.ballLow, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }), n); m.frustumCulled = false; m.count = 0; G.scene.add(m); return m; }; G.fires = fire(N * 3); G.hue = [0xff5a1a, 0xffa42b, 0xffe98a].map(c => new THREE.Color(c)); for (let i = 0; i < N * 3; i++) G.fires.setColorAt(i, G.hue[i % 3]);
       G.soot = new THREE.InstancedMesh(new THREE.CircleGeometry(0.78, 18).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2a2540, transparent: true, opacity: 0.34, depthWrite: false }), N); G.soot.frustumCulled = false; G.soot.count = 0; G.scene.add(G.soot); G.burn = Array(N).fill(0);
-      G.bombs = Array.from({ length: 20 }, () => { const m = Hof.bomb(G, null, 0.52); m.visible = false; m.halo = G.mesh(new THREE.TorusGeometry(0.66, 0.06, 6, 28).rotateX(Math.PI / 2), 0xffffff); m.halo.position.y = 0.06; m.halo.castShadow = false; m.add(m.halo); return m; });
+      G.bombs = Array.from({ length: Math.max(20, G.players.length * 5) }, () => { const m = Hof.bomb(G, null, 0.52); m.visible = false; m.halo = G.mesh(new THREE.TorusGeometry(0.66, 0.06, 6, 28).rotateX(Math.PI / 2), 0xffffff); m.halo.position.y = 0.06; m.halo.castShadow = false; m.add(m.halo); return m; });
       // Extras als schwebende Schilder
       const sign = (icon, col) => { const t = canvasTexture(128, (g, S) => { g.fillStyle = '#fff'; g.beginPath(); g.roundRect(4, 4, S - 8, S - 8, 34); g.fill(); g.fillStyle = col; g.beginPath(); g.roundRect(12, 12, S - 24, S - 24, 27); g.fill(); g.font = '68px "Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, S / 2, S / 2 + 5); }); return new THREE.MeshBasicMaterial({ map: t, transparent: true }); };
       const card = new THREE.PlaneGeometry(1.12, 1.12); G.signs = { b: sign('💣', '#8fb8f0'), f: sign('🔥', '#5b3f8c'), s: sign('👟', '#35c07f') }; G.cards = Array.from({ length: 24 }, () => { const m = new THREE.Mesh(card, G.signs.b); m.rotation.x = -0.9; m.visible = false; G.scene.add(m); return m; });

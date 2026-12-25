@@ -26,7 +26,7 @@ Object.assign(Game.prototype, {
     tap('seats', e => { const b = e.target.closest('button'); if (b && b.dataset.me) this.openEdit(0); });
     tap('lanrounds', e => { const b = e.target.closest('button'); if (!b || Net.role !== 'host') return; Net.lobby.rounds = this.rounds = +b.dataset.n; this.savePrefs(); Net.pushLobby(); });
     tap('lanminis', () => { if (Net.role === 'host') this.openMinis('wahl'); });
-    tap('fill', () => { if (Net.role === 'host') { Net.lobby.bots = !Net.lobby.bots; Net.pushLobby(); } });
+    tap('fill', e => { const b = e.target.closest('button'); if (b && Net.role === 'host') { Net.lobby.bots = +b.dataset.n; Net.pushLobby(); } });
     tap('lobbyback', () => this.openLan());
     tap('lanstart', () => { if (this.lanReady()) this.openMinis('start'); });
     tap('netquit', () => { $('netwait').hidden = true; this.toTitle(); });
@@ -78,32 +78,31 @@ Object.assign(Game.prototype, {
     const g = this.found.get(ip), b = this.savedBack(), same = b && b.kind === 'guest' && (g && g.gid ? g.gid === b.gid : b.ip === ip); Net.join(ip, this.myName(), same ? b.id : this.lan.id, this.lan);
   },
 
-  // Besetzung der vier Plätze: Menschen mit ihrer Figur, Computer mit den übrigen
+  // Besetzung der acht Plätze: Menschen mit ihrer Figur, Computer füllen bis zur eingestellten Zahl auf. null = noch frei
   lanCast() {
-    const L = Net.lobby, free = [...CHARACTERS.keys()].filter(c => !L.seats.some(s => s && s.char === c));
-    return L.seats.map(s => (s ? { char: s.char, hat: s.hat, name: s.name, id: s.id, isBot: false } : (c => ({ char: c, hat: defaultHat(c), name: CHARACTERS[c].name, id: null, isBot: true }))(free.shift())));
+    const L = Net.lobby, free = [...CHARACTERS.keys()].filter(c => !L.seats.some(s => s && s.char === c)); let bots = L.bots - L.seats.filter(Boolean).length;
+    return L.seats.map(s => (s ? { char: s.char, hat: s.hat, name: s.name, id: s.id, isBot: false } : bots-- > 0 ? (c => ({ char: c, hat: defaultHat(c), name: CHARACTERS[c].name, id: null, isBot: true }))(free.shift()) : null));
   },
+  lanCount() { return this.lanCast().filter(Boolean).length; },
 
   drawLobby() {
     const L = Net.lobby; if (!L) return; const host = Net.role === 'host';
     $('lobbytitle').textContent = host ? 'Dein Spiel' : `Spiel von ${L.host}`;
     $('lobbyinfo').textContent = host && Net.bt ? 'Über Bluetooth, bleibt nah beieinander' : host ? (L.address ? `Adresse: ${L.address}` : 'Kein WLAN gefunden') : 'Tippe auf dich, um Figur und Mütze zu ändern';
-    const cast = this.lanCast(); this.setPreviews(cast.map(({ char, hat }) => ({ char, hat })));
+    const cast = this.lanCast(), n = this.lanCount(); this.setPreviews(cast.filter(Boolean).map(({ char, hat }) => ({ char, hat })));
     $('seats').innerHTML = cast.map(s => {
-      const c = CHARACTERS[s.char], me = s.id === Net.id, kind = !s.isBot ? 'mensch' : L.bots ? 'bot' : 'aus';
-      return `<button type="button" class="pick ${kind}" ${me ? 'data-me="1"' : ''} style="--c:${c.color}"><b>${s.isBot && !L.bots ? 'Frei' : esc(s.name)}</b><span>${me ? `Du, ändern` : !s.isBot ? c.name : L.bots ? 'Computer' : 'Wartet auf jemanden'}</span></button>`;
+      if (!s) return '<button type="button" class="pick aus"><b>Frei</b></button>'; const c = CHARACTERS[s.char], me = s.id === Net.id;
+      return `<button type="button" class="pick ${s.isBot ? 'bot' : 'mensch'}" ${me ? 'data-me="1"' : ''} style="--c:${c.color}"><b>${esc(s.name)}</b><span>${me ? 'Du, ändern' : s.isBot ? 'Computer' : c.name}</span></button>`;
     }).join('');
     $('lanrounds').innerHTML = [5, 10, 15, 20].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === L.rounds}" ${host ? '' : 'disabled'}>${n}</button>`).join('');
     const all = MiniGames.list.length; $('lanminis').disabled = !host; $('lanminis').textContent = `Minispiele: ${all - L.off.length} von ${all}`;
-    $('fill').hidden = !host; $('fill').setAttribute('aria-pressed', L.bots); $('fill').textContent = L.bots ? 'Computer: an' : 'Computer: aus';
-    const n = L.bots ? 4 : L.seats.filter(Boolean).length;
+    $('fillbox').hidden = !host; $('fill').innerHTML = [0, 4, 6, 8].map(n => `<button type="button" data-n="${n}" aria-pressed="${n === L.bots}">${n ? 'bis ' + n : 'keine'}</button>`).join('');
     $('lanstart').disabled = !host || n < 2; $('lanstart').textContent = host ? (n < 2 ? 'Warte auf Mitspieler' : 'Spiel starten') : 'Warte auf den Host';
   },
-  lanReady() { const L = Net.lobby; return Net.role === 'host' && !!L && (L.bots || L.seats.filter(Boolean).length > 1); },
+  lanReady() { return Net.role === 'host' && !!Net.lobby && this.lanCount() > 1; },
   startLan() {
     const L = Net.lobby; if (Net.role !== 'host' || !L) return;
-    const players = this.lanCast().map(s => ({ ...s, coins: RULES.startCoins, stars: 0, node: 0, double: false, shield: 0, items: [] }))
-      .filter(p => !p.isBot || L.bots);
+    const players = this.lanCast().filter(Boolean).map(s => ({ ...s, coins: RULES.startCoins, stars: 0, node: 0, double: false, shield: 0, items: [] }));
     if (players.length > 1) Net.start({ players, round: 1, turn: 0, order: null, rounds: L.rounds, off: this.offNow(L.off), noBonus: [...this.noBonus], old: MiniGames.history(), stars: this.newStars() });
   },
   // Knopf auf dem Ergebnisbild

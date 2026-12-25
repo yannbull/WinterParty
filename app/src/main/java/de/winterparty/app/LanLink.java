@@ -41,7 +41,7 @@ public class LanLink {
     }
 
     static final int TCP_PORT = 47810, UDP_PORT = 47811;
-    static final int MAX_LINE = 64 * 1024, MAX_CLIENTS = 8;
+    static final int MAX_LINE = 64 * 1024, MAX_CLIENTS = 16;
     static final int PING_MS = 2500, TIMEOUT_MS = 9000;
     static final String ASK = "WINTERPARTY?1", ANSWER = "WINTERPARTY!1\n";
     /** Kennung des Hosts aus Sicht eines Mitspielers */

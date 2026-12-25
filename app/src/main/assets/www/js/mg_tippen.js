@@ -43,7 +43,7 @@ function tapGame(o) {
     score: (s, i) => (s.ph === 'q' && s.a[i] >= 0 ? s.pts[i] + ' ✓' : s.got[i] ? `${s.pts[i]} (+${s.got[i]})` : s.pts[i]), result: s => s.pts
   });
 }
-const RACE = place => [3, 2, 1, 1][place], CALM = place => (place === 0 ? 3 : 2);
+const RACE = place => [3, 2][place] || 1, CALM = place => (place === 0 ? 3 : 2);
 
 // ==== Was passt nicht? =============================================================================================
 (() => {

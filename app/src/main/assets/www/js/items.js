@@ -11,7 +11,7 @@ const ITEMS = {
 
   ball: { name: 'Schneeball', price: 5, text: 'Triff jemanden, dann verliert die Figur bis zu 5 Münzen.',
     svg: itemSvg('<path d="M5 14h13M3 22h11M6 30h10" stroke="#9fc4ff" stroke-width="3.500" stroke-linecap="round"/><circle cx="30" cy="24" r="14" fill="#fff" stroke="#7fa6e0" stroke-width="2.500"/><path d="M25 17a9 9 0 0 1 8-2" fill="none" stroke="#c9dcfb" stroke-width="3" stroke-linecap="round"/>') },
-  magnet: { name: 'Münzmagnet', price: 7, text: 'Zieht allen anderen je 5 Münzen ab oder einer Figur alles auf einmal.',
+  magnet: { name: 'Münzmagnet', price: 7, text: 'Zieht allen anderen Münzen ab oder einer Figur alles auf einmal.',
     svg: itemSvg('<path d="M10 8v16a14 14 0 0 0 28 0V8h-9v16a5 5 0 0 1-10 0V8z" fill="#d8203a" stroke="#96102a" stroke-width="2.500" stroke-linejoin="round"/><path d="M10 8h9v7h-9zM29 8h9v7h-9z" fill="#fff" stroke="#96102a" stroke-width="2.500"/><circle cx="24" cy="11" r="4" fill="#ffc62e"/>') },
   tausch: { name: 'Tauschstab', price: 8, text: 'Tausche den Platz mit jemandem deiner Wahl.',
     svg: itemSvg('<path d="M9 18h24l-6-7M39 31H15l6 7" fill="none" stroke="#4b1f8c" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 18h24l-6-7M39 31H15l6 7" fill="none" stroke="#b98cff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>') },
@@ -147,12 +147,12 @@ Object.assign(Game.prototype, {
     await this.useSpecial(p, id, others, run);
     this.check(run); this.follow(p); await this.wait(0.5); this.check(run); return {};
   },
-  // Von allen je 5 Münzen oder von einer Figur so viel, wie es von allen zusammen wären. -1 = alle
+  // Von allen je 5 Münzen oder von einer Figur so viel, wie es von allen zusammen wären. Ab fünf Figuren je 3 oder von einer 15, sonst wäre ein Magnet mehr wert als ein Stern. -1 = alle
   async magnet(p, all, run) {
-    const sum = 5 * all.length, best = all.reduce((a, b) => (b.coins > a.coins ? b : a)), auto = () => (Math.min(sum, best.coins) > all.reduce((a, q) => a + Math.min(5, q.coins), 0) ? best.index : -1);
-    if (all.length > 1) this.showCard('Münzmagnet', `Von allen je 5 Münzen oder von einer Figur bis zu ${sum}?`, 'item_magnet');
-    const k = all.length === 1 ? -1 : await this.decide(p, () => this.ask([['Alle (je 5)', -1, 'gold'], ...all.map(q => [`${q.name}: ${Math.min(sum, q.coins)}`, q.index])]), auto, [-1, ...all.map(q => q.index)], run);
-    this.check(run); $('card').hidden = true; const aim = k < 0 ? all : [this.players[k]], n = k < 0 ? 5 : sum, others = aim.filter(q => !q.mirror), back = aim.filter(q => q.mirror);
+    const each = all.length > 3 ? 3 : 5, sum = 5 * Math.min(3, all.length), best = all.reduce((a, b) => (b.coins > a.coins ? b : a)), auto = () => (Math.min(sum, best.coins) > all.reduce((a, q) => a + Math.min(each, q.coins), 0) ? best.index : -1);
+    if (all.length > 1) this.showCard('Münzmagnet', `Von allen je ${each} Münzen oder von einer Figur bis zu ${sum}?`, 'item_magnet');
+    const k = all.length === 1 ? -1 : await this.decide(p, () => this.ask([[`Alle (je ${each})`, -1, 'gold'], ...all.map(q => [`${q.name}: ${Math.min(sum, q.coins)}`, q.index])]), auto, [-1, ...all.map(q => q.index)], run);
+    this.check(run); $('card').hidden = true; const aim = k < 0 ? all : [this.players[k]], n = k < 0 ? each : sum, others = aim.filter(q => !q.mirror), back = aim.filter(q => q.mirror);
     this.wide = this.viewOf([p, ...aim]); await this.wait(0.7); this.check(run); Sound.play('whoosh'); this.swirl(p, 0xffd552, 30, 1.3, 0.24);
     const got = (await Promise.all(others.map(q => this.hurt(q, n)))).reduce((a, b) => a + b, 0); this.check(run);
     this.wide = null; this.follow(p); await this.wait(0.7); this.check(run); if (got) await this.coins(p, got);

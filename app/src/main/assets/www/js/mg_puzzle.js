@@ -25,7 +25,7 @@ gruenfink bernersenn p_gto jaguar roterpanda borobudur lavalampe birma dalmatine
       s.t += dt;
       if (s.ph === 'q') {
         I.forEach((x, i) => { const a = x.a; if (s.f[i] || !a || a.q !== s.i || !Array.isArray(a.l) || !valid(a.l)) return; s.b[i] = a.l.slice(); if (right(s.b[i]) === 9) { s.f[i] = s.t; s.end = Math.min(s.end, s.t + REST); E.ev('fertig', null, i); } });
-        if (s.t > s.end || s.f.every(Boolean)) { s.ph = 'r'; s.t = 0; s.got = s.f.map((f, i) => (f ? WIN[s.f.filter(g => g && g < f).length] : right(s.b[i]) >= 5 ? 1 : 0)); s.got.forEach((g, i) => { s.pts[i] += g; }); E.ev('reveal'); }
+        if (s.t > s.end || s.f.every(Boolean)) { s.ph = 'r'; s.t = 0; s.got = s.f.map((f, i) => (f ? WIN[Math.min(3, s.f.filter(g => g && g < f).length)] : right(s.b[i]) >= 5 ? 1 : 0)); s.got.forEach((g, i) => { s.pts[i] += g; }); E.ev('reveal'); }
       } else if (s.t > SHOW) { if (s.i + 1 >= N) return true; s.i++; s.ph = 'q'; s.t = 0; s.end = TIME; s.b = deal(s.b.length); s.f.fill(0); s.got.fill(0); E.mem.forEach(m => { m.at = null; }); E.ev('ask'); }
       return false;
     },
