@@ -1,14 +1,14 @@
 // Kulissen für Bomben legen (Burghof), Heiße Bombe (Marktplatz), Felder färben (Malerhof) und Puzzle (Werktisch im Malerhof).
-// Das Schneefeld der Schneeballschlacht hängt sich in mg_schnee.js hier ein.
+// Das Schneefeld der Schneeballschlacht (mg_schnee.js) und der Wochenmarkt der Doppelgänger (mg_doppel.js) hängen sich hier ein.
 // Häuser, Laternen und Bäume kommen von der großen Karte, Steine und Holz aus mg_lichtung.js.
 'use strict';
 
 const Hof = {
   // --- Boden: ein Bild von 40 x 40 Metern (große Plätze siehe BIG), es wird immer nur das zuletzt gebrauchte behalten ---
-  BIG: { markt: 54, schnee: 58 },
+  BIG: { markt: 54, schnee: 58, basar: 50 },
   ground(kind, W, D, lamps) {
     if (this.tex) { if (this.texKind === kind) return this.tex; this.tex.dispose(); }
-    const S = HIGH ? 2048 : this.BIG[kind] ? 1536 : 1024, L = this.BIG[kind] || 40, c = document.createElement('canvas'), g = c.getContext('2d'), r = seeded({ burg: 411, markt: 422, maler: 433, puzzle: 444, schnee: 455 }[kind]); c.width = c.height = S; g.scale(S / L, S / L); g.translate(L / 2, L / 2); g.lineCap = g.lineJoin = 'round';
+    const S = HIGH ? 2048 : this.BIG[kind] ? 1536 : 1024, L = this.BIG[kind] || 40, c = document.createElement('canvas'), g = c.getContext('2d'), r = seeded({ burg: 411, markt: 422, maler: 433, puzzle: 444, schnee: 455, basar: 466 }[kind]); c.width = c.height = S; g.scale(S / L, S / L); g.translate(L / 2, L / 2); g.lineCap = g.lineJoin = 'round';
     const blob = Lichtung.brush(g);
     for (let i = 0; i < 100; i++) blob((r() - 0.5) * 36, (r() - 0.5) * 34, 1.5 + r() * 3.5, 1 + r() * 2, i % 2 ? '168,184,226' : '255,255,255', 0.2 + r() * 0.16, r() * 3);
     // Ausgetretener Weg hinter dem Feld
@@ -84,9 +84,9 @@ const Hof = {
 
   // --- Aufbau. kind: burg, markt oder maler. W und D: halbe Größe des Felds ---
   build(G, kind, W, D) {
-    const L = Lichtung, r = seeded({ burg: 61, markt: 72, maler: 83, puzzle: 94, schnee: 105 }[kind]), { w, flat, taken } = L.kit(), back = -D - 3.3, lamps = [[-W - 1.8, back], [-W * 0.36, back - 0.2], [W * 0.36, back - 0.2], [W + 1.8, back], [-W - 2.3, D - 1.4], [W + 2.3, D - 1.4]]; lamps.forEach(l => w.lamp(...l));
+    const L = Lichtung, r = seeded({ burg: 61, markt: 72, maler: 83, puzzle: 94, schnee: 105, basar: 116 }[kind]), { w, flat, taken } = L.kit(), back = -D - 3.3, lamps = [[-W - 1.8, back], [-W * 0.36, back - 0.2], [W * 0.36, back - 0.2], [W + 1.8, back], [-W - 2.3, D - 1.4], [W + 2.3, D - 1.4]]; lamps.forEach(l => w.lamp(...l));
     for (const [i, k] of [[0, 1], [1, 2], [2, 3]]) w.bulbs(flat(0, 0), [lamps[i][0], 2.85, lamps[i][1]], [lamps[k][0], 2.85, lamps[k][1]], 9, 0.55);
-    const b = flat(0, 0), col = { burg: [[0xc9b48f, 0x9c2f3d], [0xb7a6b8, 0x31507e]], markt: [[0xe8b25a, 0x1f7a5a], [0xd9655b, 0x31507e]], maler: [[0x9fc7d8, 0x9c2f3d], [0xf0d48a, 0x5b3f8c]], puzzle: [[0x9fc7d8, 0x9c2f3d], [0xf0d48a, 0x5b3f8c]], schnee: [[0xd98a5b, 0x31507e], [0xa9c4b4, 0x9c2f3d]] }[kind];
+    const b = flat(0, 0), col = { burg: [[0xc9b48f, 0x9c2f3d], [0xb7a6b8, 0x31507e]], markt: [[0xe8b25a, 0x1f7a5a], [0xd9655b, 0x31507e]], maler: [[0x9fc7d8, 0x9c2f3d], [0xf0d48a, 0x5b3f8c]], puzzle: [[0x9fc7d8, 0x9c2f3d], [0xf0d48a, 0x5b3f8c]], schnee: [[0xd98a5b, 0x31507e], [0xa9c4b4, 0x9c2f3d]], basar: [[0xe9c98f, 0x9c2f3d], [0x9db7cf, 0x4a3a5e]] }[kind];
     w.house(-8.8, back - 4.6, 0.16, 1.15, ...col[0]); w.house(9, back - 4.8, -0.2, 1.15, ...col[1]); this[kind](G, w, b, flat, taken, r, W, D, back);
     // Büsche, Steine, Schneewehen und Gras am Rand, vorne nur niedrige
     flat(0, 0); for (const [x, z, s] of [[-W - 3.4, -D * 0.5, 1.1], [W + 3.5, -D * 0.4, 1.1], [-W - 3.2, D * 0.35, 1], [W + 3.2, D * 0.3, 1.1], [-W * 0.75, D + 2.4, 0.7], [W * 0.7, D + 2.4, 0.75], [-4, back - 3.2, 1], [4.2, back - 3.4, 0.9]]) { L.bush(b, x, z, s, r); taken([x, z, s]); }

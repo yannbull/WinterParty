@@ -9,7 +9,10 @@ Die MIT-Lizenz in [LICENSE](LICENSE) gilt nur für den eigenen Teil von Winter P
 | Schrift Baloo 2 | `app/src/main/assets/www/fonts/baloo-2.woff2` | SIL Open Font License 1.1, [Text](licenses/Baloo2-OFL.txt) |
 | Microsoft WebView2 SDK | in `WinterParty.exe` enthalten | [Text](licenses/WebView2.txt) |
 | Gradle Wrapper | `gradlew`, `gradlew.bat`, `gradle/wrapper` | Apache 2.0, [Text](licenses/Gradle-Wrapper-Apache-2.0.txt) |
-| 442 Fotos | `app/src/main/assets/www/img` | je Foto verschieden, siehe unten |
+| 505 Fotos | `app/src/main/assets/www/img` | je Foto verschieden, siehe unten |
+| Weltkarte in „Wo liegt das?“, vereinfacht | `app/src/main/assets/www/js/weltkarte.js` | gemeinfrei, [Natural Earth](https://www.naturalearthdata.com) |
+| 24 Tier-Umrisse in „Wie groß ist das?“ | `app/src/main/assets/www/js/umrisse.js` | gemeinfrei, [PhyloPic](https://www.phylopic.org), Namen in credits.js |
+| Hörproben in „Guess the Song“ | nicht enthalten, werden beim Spielen von Apple (iTunes) geladen | Rechte bei den jeweiligen Inhabern |
 
 ## Fotos
 

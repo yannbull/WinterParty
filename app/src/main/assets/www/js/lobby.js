@@ -28,7 +28,7 @@ Object.assign(Game.prototype, {
     tap('lanminis', () => { if (Net.role === 'host') this.openMinis('wahl'); });
     tap('fill', () => { if (Net.role === 'host') { Net.lobby.bots = !Net.lobby.bots; Net.pushLobby(); } });
     tap('lobbyback', () => this.openLan());
-    tap('lanstart', () => this.startLan());
+    tap('lanstart', () => { if (this.lanReady()) this.openMinis('start'); });
     tap('netquit', () => { $('netwait').hidden = true; this.toTitle(); });
 
     Net.app = () => this.mini && this.mini.key;
@@ -37,19 +37,23 @@ Object.assign(Game.prototype, {
         const go = this.btNext; this.btNext = null; if (!go || !this.viaBt || $('lanhome').hidden) return; if (status === 'ok') return go(); $('searching').hidden = true;
         this.lanError({ old: 'Bluetooth-Spiele gehen erst ab Android 10. Nutzt bitte das WLAN.', none: 'Dieses Gerät kann kein Bluetooth LE. Nutzt bitte das WLAN.', off: 'Bitte schalte Bluetooth ein und tippe dann noch einmal auf „Bluetooth“ oder „Spiel hosten“.', place: 'Bitte schalte den Standort ein. Android braucht ihn auf diesem Gerät für die Suche über Bluetooth.', denied: 'Ohne die Berechtigung geht es nicht. Erlaube sie in den Android-Einstellungen bei Winter Party („Geräte in der Nähe“ oder „Standort“).' }[status] || 'Bluetooth ist gerade nicht verfügbar.');
       },
-      found: (ip, name) => { if (ip.startsWith('bt:') !== !!this.viaBt) return; this.found.set(ip, { name, at: Date.now() }); this.drawFound(); },
+      found: (ip, name, gid) => { if (ip.startsWith('bt:') !== !!this.viaBt) return; this.found.set(ip, { name, gid, at: Date.now() }); this.drawFound(); },
       lobby: () => { if (this.mode === 'title' && $('end').hidden) { this.drawLobby(); if (Net.role === 'host' && !$('training').hidden) this.drawMinis(); else if (this.editing === null) this.showPanel('lobby'); else this.drawEdit(); } },
       emote: (i, e) => this.showEmote(i, e),
       joined: () => { $('netwait').hidden = true; },
-      start: data => { $('netwait').hidden = true; $('pause').hidden = true; this.begin(data); },
-      away: () => { this.players.forEach((p, i) => { p.away = !!(Net.players[i] && Net.players[i].away); }); if (this.players.length) this.drawHud(); },
-      reconnecting: () => { $('netwait').hidden = false; },
+      start: data => { $('netwait').hidden = true; $('pause').hidden = true; if (Net.role === 'guest') this.rememberGuest(); this.begin(data); },
+      hosting: () => this.drawWait(),
+      away: (i, on, bye) => { if (Net.holding) return this.drawWait(); if (i !== undefined) this.tellAway(i, on, bye); this.players.forEach((p, i) => { p.away = !!(Net.players[i] && Net.players[i].away); }); if (this.players.length) this.drawHud(); },
+      reconnecting: left => {
+        $('nettitle').textContent = left ? 'Der Host ist weg' : 'Verbindung unterbrochen'; $('nettext').textContent = left ? 'Lass die App offen. Sobald das Spiel dort fortgesetzt wird, bist du automatisch wieder dabei.' : `Ich verbinde dich wieder mit dem Spiel${Net.hostName ? ' von ' + Net.hostName : ''} …`;
+        this.drawWait(); $('netwait').hidden = false;
+      },
       failed: text => { $('netwait').hidden = $('pause').hidden = true; if (this.mode !== 'title') this.reset(); this.openLan(); this.lanError(text); }
     };
     setInterval(() => { let old = false; for (const [ip, g] of this.found) if (Date.now() - g.at > 5000) { this.found.delete(ip); old = true; } if (old) this.drawFound(); }, 1500);
   },
   myName() { return this.lan.name || 'Spieler'; },
-  showPanel(which) { if (which !== 'edit') this.editing = null; for (const k of ['main', 'lanhome', 'lobby', 'edit', 'training']) $(k).hidden = k !== which; },
+  showPanel(which) { if (which !== 'edit') this.editing = null; for (const k of ['main', 'lanhome', 'lobby', 'edit', 'training']) $(k).hidden = k !== which; this.drawBack(); },
   openLan() {
     Net.leave(); this.found.clear(); this.drawFound(); this.lanError('');
     const ok = !!Net.bridge, bt = !!this.viaBt; this.btNext = null; $('via-wlan').setAttribute('aria-pressed', !bt); $('via-bt').setAttribute('aria-pressed', bt); $('lanvia').hidden = !ok || !Net.bridge.hostBt; $('ipform').hidden = bt;
@@ -69,7 +73,10 @@ Object.assign(Game.prototype, {
     $('found').replaceChildren(...[...this.found].map(([ip, g]) => { const b = this.button(`Bei ${g.name || 'Unbekannt'} mitspielen`); b.dataset.ip = ip; return b; }));
     $('searching').hidden = this.found.size > 0;
   },
-  joinGame(ip) { document.activeElement.blur(); this.lanError(''); $('searching').hidden = false; Net.join(ip, this.myName(), this.lan.id, this.lan); },
+  joinGame(ip) { document.activeElement.blur(); this.lanError(''); $('searching').hidden = false;
+    // Dasselbe Spiel wie vorhin: mit der alten Kennung kommt man an seinen Platz zurück
+    const g = this.found.get(ip), b = this.savedBack(), same = b && b.kind === 'guest' && (g && g.gid ? g.gid === b.gid : b.ip === ip); Net.join(ip, this.myName(), same ? b.id : this.lan.id, this.lan);
+  },
 
   // Besetzung der vier Plätze: Menschen mit ihrer Figur, Computer mit den übrigen
   lanCast() {
@@ -92,11 +99,12 @@ Object.assign(Game.prototype, {
     const n = L.bots ? 4 : L.seats.filter(Boolean).length;
     $('lanstart').disabled = !host || n < 2; $('lanstart').textContent = host ? (n < 2 ? 'Warte auf Mitspieler' : 'Spiel starten') : 'Warte auf den Host';
   },
+  lanReady() { const L = Net.lobby; return Net.role === 'host' && !!L && (L.bots || L.seats.filter(Boolean).length > 1); },
   startLan() {
     const L = Net.lobby; if (Net.role !== 'host' || !L) return;
     const players = this.lanCast().map(s => ({ ...s, coins: RULES.startCoins, stars: 0, node: 0, double: false, shield: 0, items: [] }))
       .filter(p => !p.isBot || L.bots);
-    if (players.length > 1) Net.start({ players, round: 1, turn: 0, order: null, rounds: L.rounds, off: L.off, old: MiniGames.history(), stars: this.newStars() });
+    if (players.length > 1) Net.start({ players, round: 1, turn: 0, order: null, rounds: L.rounds, off: this.offNow(L.off), noBonus: [...this.noBonus], old: MiniGames.history(), stars: this.newStars() });
   },
   // Knopf auf dem Ergebnisbild
   leaveEnd() {

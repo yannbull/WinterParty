@@ -12,8 +12,10 @@ const Studio = {
     G.high = G.players.map(() => 0.4);
   },
   // mood: 1 freut sich, -1 ärgert sich
+  // Figur auf ihrem Podest: hüpft vor Freude oder schüttelt den Kopf. Gekippt wird nie, sonst steckt sie im Podest
+  feel(G, b, v) { b.position.y = v > 0 ? Math.abs(Math.sin(G.time * 7)) * 0.8 : 0; b.rotation.set(0, v < 0 ? Math.sin(G.time * 11) * 0.5 : 0, 0); b.scale.y = v < 0 ? 0.94 : 1; },
   draw(G, dt, height, mood) {
-    Dorfplatz.draw(G); G.players.forEach((p, i) => { G.high[i] += (height(i) - G.high[i]) * Math.min(1, dt * 4); const m = G.posts[i], v = mood ? mood(i) : 0; m.position.y = G.high[i]; G.place(i, { x: m.position.x, y: G.high[i], z: 0, r: 0 }, dt, { still: true, noRing: true }); const b = G.chars[i].body; b.position.y = v > 0 ? Math.abs(Math.sin(G.time * 7)) * 0.8 : 0; b.rotation.z = v < 0 ? Math.sin(G.time * 18) * 0.12 : 0; b.rotation.x = v < 0 ? 0.25 : 0; });
+    Dorfplatz.draw(G); G.players.forEach((p, i) => { G.high[i] += (height(i) - G.high[i]) * Math.min(1, dt * 4); const m = G.posts[i], v = mood ? mood(i) : 0; m.position.y = G.high[i]; G.place(i, { x: m.position.x, y: G.high[i], z: 0, r: 0 }, dt, { still: true, noRing: true }); this.feel(G, G.chars[i].body, v); });
   },
   camera: () => ({ x: 0, y: 3.4, z: 0, w: 14.5, d: 10.5, pitch: 0.12 })
 };
@@ -151,7 +153,7 @@ MiniGames.register({
       Studio.build(G); const shape = new THREE.LatheGeometry([[0, 1], [0.35, 0.95], [0.55, 0.6], [0.62, 0], [0.95, -0.55], [0.98, -0.68], [0.8, -0.68], [0, -0.5]].map(q => new THREE.Vector2(...q)), 28);
       G.bells = COL.map((c, i) => { const g = new THREE.Group(), m = G.mesh(shape, c, { emissive: c, emissiveIntensity: 0, roughness: 0.3, side: THREE.DoubleSide }), clap = G.mesh(GEO.ball, 0xffc62e); clap.scale.setScalar(0.2); clap.position.y = -0.8; m.add(clap); m.position.y = -1.2; g.add(m); g.m = m; g.position.set((i - 1.5) * 2.7, 7.3, -1); G.scene.add(g); return g; }); G.solid(b => { b.add(GEO.cyl, 0x8a5a3c, [0, 7.4, -1], [0, 0, Math.PI / 2], [0.13, 13, 0.13]); for (const k of [-1, 1]) b.add(GEO.cyl, 0x8a5a3c, [k * 6.3, 3.7, -1], [0, 0, 0], [0.16, 7.6, 0.16]); });
     },
-    draw(G, s, dt) { const on = lit(s); G.bells.forEach((g, i) => { const m = g.m.material, k = i === on ? 1 : 0; m.emissiveIntensity += (k * 1.3 - m.emissiveIntensity) * Math.min(1, dt * 18); g.rotation.z = Math.sin(G.time * 13) * 0.32 * Math.min(1, m.emissiveIntensity); g.scale.setScalar(1 + m.emissiveIntensity * 0.12); }); Studio.draw(G, dt, i => (s.p[i].out ? -0.6 : 0.6), i => (s.p[i].out ? 0 : s.res[i] === 1 ? 1 : s.res[i] === 2 ? -1 : 0)); },
+    draw(G, s, dt) { const on = lit(s); G.bells.forEach((g, i) => { const m = g.m.material, k = i === on ? 1 : 0; m.emissiveIntensity += (k * 1.3 - m.emissiveIntensity) * Math.min(1, dt * 18); g.rotation.z = Math.sin(G.time * 13) * 0.32 * Math.min(1, m.emissiveIntensity); g.scale.setScalar(1 + m.emissiveIntensity * 0.12); }); Studio.draw(G, dt, i => (s.p[i].out ? 0.32 : 0.9), i => (s.p[i].out ? 0 : s.res[i] === 1 ? 1 : s.res[i] === 2 ? -1 : 0)); },
     onEvent(G, type, i) { if (type === 'tick') { if (G.players[i].local) Sound.play('star'); return true; } if (type === 'coal') { if (G.players[i].local) Sound.play('bad'); return true; } },
     camera: () => ({ x: 0, y: 3.9, z: 0, w: 14.5, d: 11.5, pitch: 0.1 }), score: (s, i) => (s.p[i].out ? `raus bei ${s.p[i].out}` : s.ph === 'in' ? `${s.n[i]}/${s.seq.length}` : 'dabei'), result: s => s.p.map(p => p.out || s.seq.length + 1)
   });
@@ -218,7 +220,7 @@ MiniGames.register({
     draw(G, s, dt) {
       const P = parade(s.seed, s.i); if (G.round !== s.i) { G.round = s.i; if (G.herd) G.scene.remove(G.herd); G.herd = new THREE.Group(); G.scene.add(G.herd); P.list.forEach(o => { const g = new THREE.Group(), low = G.zoo[o.on || o.a].clone(); g.add(low); if (o.on) { const top = G.zoo[o.a].clone(); top.position.set(-0.1, BACK[o.on] - 0.22, 0); g.add(top); } g.scale.setScalar(1.12); g.rotation.y = o.d > 0 ? 0 : Math.PI; G.herd.add(g); }); }
       G.herd.children.forEach((g, k) => { const o = P.list[k], z = LANE[o.l][0], dir = o.d, x = -X + (s.t - o.t) * o.v; g.visible = s.ph === 'go' && x > -X && x < X; if (!g.visible) return; const w = (s.t + k) * 9; g.position.set(x * dir, Math.abs(Math.sin(w)) * 0.16, z); g.rotation.z = Math.sin(w) * 0.05; });
-      G.players.forEach((p, i) => { const v = s.ph === 'r' ? (s.got[i] === 3 ? 1 : s.got[i] ? 0 : -1) : 0; G.place(i, { x: G.posts[i], y: 0.78, z: -6.6, r: 0 }, dt, { still: true, noRing: true }); const b = G.chars[i].body; b.position.y = v > 0 ? Math.abs(Math.sin(G.time * 7)) * 0.8 : 0; b.rotation.z = v < 0 ? Math.sin(G.time * 18) * 0.12 : 0; b.rotation.y = s.ph === 'go' ? Math.sin(G.time * 1.6 + i) * 0.5 : 0; });
+      G.players.forEach((p, i) => { const v = s.ph === 'r' ? (s.got[i] === 3 ? 1 : s.got[i] ? 0 : -1) : 0; G.place(i, { x: G.posts[i], y: 0.78, z: -6.6, r: 0 }, dt, { still: true, noRing: true }); const b = G.chars[i].body; Studio.feel(G, b, v); if (v >= 0) b.rotation.y = s.ph === 'go' ? Math.sin(G.time * 1.6 + i) * 0.5 : 0; });
     },
     onEvent(G, type) { if (type === 'reveal') { const s = G.run.st.s; soundFor(G, i => s.got[i] === 3); return true; } },
     camera: () => ({ x: 0, y: 1.6, z: -0.6, w: 18, d: 13.5, pitch: 0.42 }), score: (s, i) => (s.ph === 'q' && s.a[i] >= 0 ? s.pts[i] + ' ✓' : s.got[i] ? `${s.pts[i]} (+${s.got[i]})` : s.pts[i]), result: s => s.pts

@@ -15,6 +15,7 @@
 <main id="title">
   <div id="winbar" hidden><button type="button" id="winquit" class="small">Beenden</button><button type="button" id="winfull" class="small">Fenster / Vollbild</button></div>
   <h1>Winter Party</h1>
+  <section class="panel" id="back" hidden><p id="backtext"></p><button type="button" id="backgo" class="big ja">Zurück ins Spiel</button><button type="button" id="backno" class="small" aria-label="Spiel verwerfen">✕</button></section>
   <section class="panel" id="main">
     <h2>Wer spielt mit? <small>Antippen für Figur und Mütze</small></h2>
     <div id="cast"></div>
@@ -30,10 +31,11 @@
   </section>
 
   <section class="panel" id="training" hidden>
-    <div class="row"><button type="button" id="trainingback" class="small">Zurück</button><h2>Minispiele</h2><div id="minimode" class="seg" role="group" aria-label="Auswählen oder üben"><button type="button" id="mode-wahl">Auswählen</button><button type="button" id="mode-ueben">Üben</button></div></div>
+    <div class="row"><button type="button" id="trainingback" class="small">Zurück</button><h2 id="minititle">Minispiele</h2><div id="minimode" class="seg" role="group" aria-label="Auswählen oder üben"><button type="button" id="mode-wahl">Auswählen</button><button type="button" id="mode-ueben">Üben</button></div></div>
     <div class="row" id="minibar"><p id="minihint" aria-live="polite"></p><button type="button" id="mini-alle" class="small">Alle an</button><button type="button" id="mini-keine" class="small">Alle aus</button></div>
     <div id="traininglist"></div>
     <details id="credits"><summary>Bildnachweise</summary><p>Fotos von Wikimedia Commons (commons.wikimedia.org), verkleinert. Dort stehen unter dem Dateinamen Urheber und Lizenztext.</p><ul id="creditlist"></ul></details>
+    <div class="row go" id="startbar" hidden><button type="button" id="startgo" class="big ja">Los geht’s!</button></div>
   </section>
 
   <section class="panel" id="lanhome" hidden>
@@ -73,9 +75,11 @@
 <button type="button" id="sound" aria-pressed="true" aria-label="Ton"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.500V5.500L7.500 9.500z"/><path class="wave" d="M15.500 9a4.500 4.500 0 010 6M18 6.500a8 8 0 010 11"/><path class="mute" d="M16 9.500l5 5M21 9.500l-5 5"/></svg></button>
 
 <div id="blende" hidden><i></i><i></i><section><em></em><b></b><h2></h2><p></p></section></div>
-<div id="pause" class="veil" hidden><section class="panel"><div class="row"><h2>Pause</h2><div id="tabs" role="group" aria-label="Erklärungen"><button type="button" id="tab-felder">Felder</button><button type="button" id="tab-items">Items</button><button type="button" id="tab-extras">Extras</button><button type="button" id="tab-minis">Minispiele</button></div></div><p id="helphint">Tippe auf ein Symbol, dann wird es genau erklärt.</p><div id="help"></div><div class="row go"><button type="button" id="helpback" class="big quiet" hidden></button><button type="button" id="quit" class="big quiet">Zum Titelbild</button><button type="button" id="continue" class="big">Weiterspielen</button></div></section></div>
+<div id="toasts" role="status"></div>
+<div id="pause" class="veil" hidden><section class="panel"><div class="row"><h2>Pause</h2><div id="tabs" role="group" aria-label="Erklärungen"><button type="button" id="tab-felder">Felder</button><button type="button" id="tab-items">Items</button><button type="button" id="tab-extras">Extras</button><button type="button" id="tab-minis">Minispiele</button></div></div><p id="helphint">Tippe auf ein Symbol, dann wird es genau erklärt.</p><div id="help"></div><div class="row go"><button type="button" id="helpback" class="big quiet" hidden></button><button type="button" id="quit" class="big">Zum Titelbild</button><button type="button" id="continue" class="big ja">Weiterspielen</button></div></section></div>
 <div id="end" class="veil low" hidden><section class="panel"><h2 id="winner"></h2><ol id="ranking"></ol><button type="button" id="again" class="big">Neues Spiel</button></section></div>
-<div id="netwait" class="veil" hidden><section class="panel"><h2>Verbindung unterbrochen</h2><p>Ich verbinde dich wieder mit dem Host …</p><button type="button" id="netquit" class="big quiet">Spiel verlassen</button></section></div>
+<div id="netwait" class="veil" hidden><section class="panel"><h2 id="nettitle"></h2><p id="nettext" aria-live="polite"></p><div class="row go"><button type="button" id="netquit" class="big">Spiel verlassen</button><button type="button" id="netgo" class="big ja" hidden></button></div></section></div>
+<div id="sure" class="veil" role="alertdialog" aria-labelledby="suretitle" aria-describedby="suretext" hidden><section class="panel"><h2 id="suretitle"></h2><p id="suretext"></p><div class="row go"><button type="button" id="sureyes" class="big"></button><button type="button" id="sureno" class="big ja"></button></div></section></div>
 <p id="loading">Es schneit gleich …</p>
 
 <script src="js/three.min.js"></script>
@@ -118,8 +122,17 @@
 <script src="js/mg_rodeln.js"></script>
 <script src="js/mg_puzzle.js"></script>
 <script src="js/mg_zone.js"></script>
+<script src="js/hits.js"></script>
+<script src="js/mg_song.js"></script>
+<script src="js/umrisse.js"></script>
+<script src="js/mg_groesse.js"></script>
+<script src="js/weltkarte.js"></script>
+<script src="js/orte.js"></script>
+<script src="js/mg_karte.js"></script>
+<script src="js/mg_doppel.js"></script>
 <script src="js/help.js"></script>
 <script src="js/lobby.js"></script>
+<script src="js/rejoin.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

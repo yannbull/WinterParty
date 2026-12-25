@@ -10,8 +10,17 @@ const BAG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8c-6 4-5 14
 const SAVE_KEY = 'winterparty.save.v1', PREF_KEY = 'winterparty.prefs.v1';
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
-  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* Speicher nicht verfügbar */ } },
-  del(k) { try { localStorage.removeItem(k); } catch { /* egal */ } }
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* Speicher nicht verfügbar */ } }
+};
+// Spielstände. localStorage kommt manchmal erst nach einer Minute auf der Festplatte an, bei einem Absturz fehlt dann der Schluss.
+// Darum legt die App eine eigene Kopie an, es gilt die neuere. Gelöscht wird mit einem Vermerk, sonst käme die ältere Kopie zurück
+const saves = {
+  get(k) {
+    let a = store.get(k), b = null; try { b = JSON.parse(LanBridge.kept(k)); } catch { /* im Browser oder noch nichts da */ }
+    if (b && (!a || (b.at || 0) > (a.at || 0))) a = b; return a && !a.gone ? a : null;
+  },
+  set(k, v) { v = { ...v, at: Date.now() }; store.set(k, v); try { LanBridge.keep(k, JSON.stringify(v)); } catch { /* im Browser */ } },
+  del(k) { this.set(k, { gone: true }); }
 };
 const pick = list => list[Math.floor(Rng.next() * list.length)];   // Rng: auf allen Geräten gleich, siehe net.js
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -34,7 +43,7 @@ class Game {
     this.world.placeStar(0, 37); this.world.placeStar(1, 41);
     this.visit = makeSleigh(true); this.visit.visible = false; this.world.scene.add(this.visit);
     this.props = []; this.turnNo = 1; this.step = 0; this.fixes = 0;
-    this.applyExtras(); this.bindUI(); this.setupTraining(); this.setupLooks(); this.setupEmotes(); this.setupMenu(); this.setupLan();
+    this.applyExtras(); this.bindUI(); this.setupTraining(); this.setupLooks(); this.setupEmotes(); this.setupMenu(); this.setupLan(); this.setupRejoin();
     this.lastT = performance.now(); this.due = this.touched = 0; for (const n of ['pointerdown', 'pointermove', 'wheel']) addEventListener(n, () => { this.touched = performance.now(); }, { passive: true });
     this.world.renderer.setAnimationLoop(t => this.frame(t));
   }
@@ -131,10 +140,11 @@ class Game {
     this.looks = this.cleanLooks(pref.looks);
     this.rounds = [5, 10, 15, 20].includes(pref.rounds) ? pref.rounds : 10;
     this.off = Array.isArray(pref.off) ? pref.off.filter(id => MiniGames.get(id)) : [];   // abgewählte Minispiele
+    this.noBonus = Array.isArray(pref.noBonus) ? pref.noBonus.filter(k => BONUS.some(b => b[0] === k)) : [];   // abgewählte Bonussterne
     Sound.setOn(pref.sound !== false); this.eco = !!pref.eco; this.fast = !!pref.fast && !this.eco; const b = window.LanBridge; this.quick = !!(b && b.maxHz && b.maxHz() > 75); this.rate = b && b.maxHz ? null : []; this.useRate();
     this.drawMenu();
   }
-  savePrefs(gfx = GFX.level) { store.set(PREF_KEY, { kinds: this.kinds, looks: this.looks, rounds: this.rounds, off: this.off, sound: Sound.on, eco: this.eco, fast: this.fast, gfx }); }
+  savePrefs(gfx = GFX.level) { store.set(PREF_KEY, { kinds: this.kinds, looks: this.looks, rounds: this.rounds, off: this.off, noBonus: this.noBonus, sound: Sound.on, eco: this.eco, fast: this.fast, gfx }); }
   // Die Welt wird je nach Stufe anders gebaut, darum lädt das Spiel dafür kurz neu
   setGraphics(gfx) { if (gfx === GFX.level) return; this.savePrefs(gfx); GFX.started(); location.reload(); }
   drawMenu() {
@@ -146,7 +156,7 @@ class Game {
     $('eco').setAttribute('aria-pressed', this.eco); $('fast').setAttribute('aria-pressed', this.fast); $('fast').hidden = !this.quick && !this.fast;
     const n = this.kinds.filter(k => k !== 'aus').length;
     $('start').disabled = n < 2; $('start').textContent = n < 2 ? 'Mindestens zwei Figuren' : 'Spiel starten';
-    $('resume').hidden = !store.get(SAVE_KEY);
+    $('resume').hidden = !saves.get(SAVE_KEY);
     $('sound').setAttribute('aria-pressed', Sound.on);
   }
   bindUI() {
@@ -155,14 +165,14 @@ class Game {
     tap('rounds', e => { const b = e.target.closest('button'); if (!b) return; this.rounds = +b.id.slice(7); this.savePrefs(); this.drawMenu(); });
     for (const g of ['normal', 'hoch']) tap('gfx-' + g, () => this.setGraphics(g));
     tap('eco', () => this.setRate(!this.eco, false)); tap('fast', () => this.setRate(false, !this.fast));
-    tap('start', () => this.newGame());
+    tap('start', () => this.openMinis('start'));
     tap('resume', () => this.resume());
     tap('sound', () => { Sound.setOn(!Sound.on); this.savePrefs(); $('sound').setAttribute('aria-pressed', Sound.on); });
     tap('mapbtn', () => this.toggleMap());
     tap('menubtn', () => this.pause(true));
     tap('tab-felder', () => this.showHelp('felder')); tap('tab-items', () => this.showHelp('items')); tap('tab-extras', () => this.showHelp('extras')); tap('tab-minis', () => this.showHelp('minis')); tap('helpback', () => this.showHelp(this.helpTab));
     tap('continue', () => this.pause(false));
-    tap('quit', () => { this.pause(false); this.toTitle(); });
+    tap('quit', () => this.askQuit());
     tap('again', () => this.leaveEnd());
     addEventListener('resize', () => this.world.resize());
     document.addEventListener('visibilitychange', () => { if (document.hidden) Sound.pause(); else if (Sound.ctx) Sound.start(); });
@@ -193,6 +203,7 @@ class Game {
     if (on) this.showHelp(); $('pause').hidden = !on; }
   // Zurück-Taste (Android). true = im Spiel behandelt, false = App darf schließen
   back() {
+    if (!$('sure').hidden) { $('sure').hidden = true; return true; }
     if (this.mode === 'title') { if (!$('training').hidden) { this.closeMinis(); return true; } if (!$('edit').hidden) { this.closeEdit(); return true; } return this.closeLan(); }
     if (!$('end').hidden) this.leaveEnd();
     else if (!$('pause').hidden && this.helpOpen) this.showHelp(this.helpTab);
@@ -203,7 +214,7 @@ class Game {
 
   toTitle() { Net.leave(); this.reset(); this.showPanel('main'); this.drawMenu(); }
   reset() {
-    this.run++; this.closeMini(); this.hideLot(); this.toggleMap(false); this.clearTurnUI(); this.tweens = [];
+    this.run++; $('sure').hidden = true; this.closeMini(); this.hideLot(); this.toggleMap(false); this.clearTurnUI(); this.tweens = [];
     this.players.forEach(p => this.world.scene.remove(p.mesh)); this.players = [];
     this.previews.forEach(m => { m.visible = true; }); this.state = null; this.applyExtras();
     this.mode = 'title'; $('end').hidden = $('hud').hidden = true; $('title').hidden = false;
@@ -219,7 +230,7 @@ class Game {
   // --- Spielstart -----------------------------------------------------------------
   newGame() {
     const list = this.kinds.map((k, i) => ({ ...this.looks[i], isBot: k === 'bot', coins: RULES.startCoins, stars: 0, node: 0, double: false, shield: 0, mirror: 0, frozen: 0, items: [], on: k !== 'aus' })).filter(p => p.on);
-    this.begin({ players: list, round: 1, turn: 0, order: null, rounds: this.rounds, off: [...this.off], old: MiniGames.history(), stars: this.newStars() });
+    this.begin({ players: list, round: 1, turn: 0, order: null, rounds: this.rounds, off: this.offNow(this.off), noBonus: [...this.noBonus], old: MiniGames.history(), stars: this.newStars() });
   }
   newStars(first = pick(BOARD.starSpots.filter(s => BOARD.distance(0, s) >= 8))) { return [first, this.starSpot(BOARD.starSpots.filter(s => s !== first), first, 0)]; }
   // Zufälliger Platz weit weg vom anderen Stern und nicht direkt vor der Nase: from ist der Start oder der Ort, an dem gerade gekauft wurde
@@ -228,11 +239,11 @@ class Game {
     return pick(list.filter(id => far.get(id) >= best));
   }
   starDistance(from) { return Math.min(...this.state.stars.map(s => BOARD.distance(from, s))); }
-  resume() { const s = store.get(SAVE_KEY); if (s) this.begin(s); }
+  resume() { const s = saves.get(SAVE_KEY); if (s) this.begin(s); }
   begin(s) {
     this.reset(); const run = this.run; this.turnNo = 1; $('emobtn').hidden = !Net.role; $('emotes').hidden = true;
     this.previews.forEach(m => { m.visible = false; });
-    this.state = { round: s.round, turn: s.turn, rounds: s.rounds, stars: s.stars || this.newStars(s.star), snowman: s.snowman ?? EXTRA.frostStart, ice: s.ice || { wear: 0, closed: 0 }, traps: s.traps || [], tolls: s.tolls || [], finale: !!s.finale, mini: [...(s.mini || [])], off: s.off || [], old: s.old || [] };
+    this.state = { round: s.round, turn: s.turn, rounds: s.rounds, stars: s.stars || this.newStars(s.star), snowman: s.snowman ?? EXTRA.frostStart, ice: s.ice || { wear: 0, closed: 0 }, traps: s.traps || [], tolls: s.tolls || [], finale: !!s.finale, mini: [...(s.mini || [])], off: s.off || [], noBonus: s.noBonus || [], old: s.old || [] };
     this.players = s.players.map((p, index) => {
       const c = CHARACTERS[p.char], hat = HATS[p.hat] ? p.hat : defaultHat(p.char), mesh = makeCharacter(c.id, c.color, hat); this.world.scene.add(mesh);
       return { index, char: p.char, hat, stats: { ...newStats(), ...p.stats }, name: p.name || c.name, id: p.id, local: Net.role ? p.id === Net.id : !p.isBot, away: !!p.away, character: c.id, color: c.color, isBot: p.isBot, coins: p.coins, stars: p.stars, node: p.node, double: p.double, shield: p.shield || 0, mirror: p.mirror || 0, frozen: p.frozen || 0, items: (p.items || []).map(id => (ITEMS[id] ? id : 'doppel')), mesh };   // alte Spielstände: Den Wunschwürfel gibt es nicht mehr
@@ -244,7 +255,7 @@ class Game {
     this.loop(run).catch(e => { if (e !== Game.STOP) throw e; });
   }
   save() {
-    store.set(SAVE_KEY, { ...this.state, players: this.players.map(p => ({ char: p.char, hat: p.hat, isBot: p.isBot, ...this.pack(p) })) });
+    saves.set(SAVE_KEY, { ...this.state, players: this.players.map(p => ({ char: p.char, hat: p.hat, isBot: p.isBot, ...this.pack(p) })) });
   }
 
   // Was sich an einer Figur und auf der Karte im Lauf des Spiels ändert
@@ -306,7 +317,7 @@ class Game {
     if (!Net.role) return this.save();
     if (Net.role === 'host') {
       Net.publishTurn({ no: this.turnNo, round: s.round, turn: s.turn, order: s.order, map: this.packMap(), rng: Rng.s, players: this.players.map(p => this.pack(p)) });
-      return;
+      this.rememberHost(); return;
     }
     const snap = await Net.nextTurn(this.turnNo); this.check(run);
     const mine = JSON.stringify([this.packMap(), this.players.map(p => this.pack(p))]), real = JSON.stringify([snap.map, snap.players]);
@@ -668,7 +679,7 @@ class Game {
   }
 
   finish() {
-    if (Net.role) Net.phase = 'over'; else store.del(SAVE_KEY);
+    if (Net.role) { Net.phase = 'over'; this.dropBack(); } else saves.del(SAVE_KEY);
     $('again').textContent = Net.role ? 'Zurück zur Lobby' : 'Neues Spiel'; this.toggleMap(false); $('card').hidden = true; $('action').replaceChildren(); $('emotes').hidden = true;
     const order = [...this.players].sort((a, b) => b.stars - a.stars || b.coins - a.coins);
     const top = order.filter(p => p.stars === order[0].stars && p.coins === order[0].coins);

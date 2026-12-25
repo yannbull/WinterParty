@@ -15,27 +15,43 @@ const Sound = {
       if (!A) return;
       this.ctx = new A();
       this.master = this.ctx.createGain(); this.master.gain.value = this.on ? 0.6 : 0; this.master.connect(this.ctx.destination);
+      this.music = this.ctx.createGain(); this.music.gain.value = this.still ? 0 : 1; this.music.connect(this.master);
       this.next = this.ctx.currentTime + 0.3;
       this.timer = setInterval(() => this.schedule(), 120);
     }
     this.ctx.resume().catch(() => {});
   },
+  // --- Liedausschnitte für „Guess the Song“ ---
+  clipOut: null, clipAt: 0, clipLen: 0, still: false,
+  // Hintergrundmusik aus und wieder an
+  hush(on) { this.clipStop(); this.still = on; if (this.music) { this.music.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, 0.04); if (!on) this.next = this.ctx.currentTime + 0.3; } },
+  clipStop() { const g = this.clipOut; if (!g) return; this.clipOut = null; const t = this.ctx.currentTime; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.02); setTimeout(() => { try { g.src.stop(); } catch { /* war schon aus */ } g.disconnect(); }, 150); },
+  // Wo der Ausschnitt gerade ist, -1 = es läuft keiner
+  clipPos() { if (!this.clipOut) return -1; const t = this.ctx.currentTime - this.clipAt; return t < 0 ? 0 : t > this.clipLen ? -1 : t; },
+  // Wie laut es gerade ist, 0 bis 1. Damit wippen die Lautsprecher
+  pulse() { if (this.clipPos() < 0) return 0; const d = this.wave ||= new Float32Array(1024); this.clipOut.ear.getFloatTimeDomainData(d); let s = 0; for (const v of d) s += v * v; return Math.min(1, Math.sqrt(s / d.length) * 3); },
+  // Spielt len Sekunden aus einer geladenen Aufnahme, ab der Stelle from
+  clip(buffer, len, from = 0) {
+    this.clipStop(); if (!this.ctx || !buffer) return; const c = this.ctx, at = c.currentTime + 0.05, out = this.clipOut = c.createGain(), src = out.src = c.createBufferSource(); len = Math.min(len, buffer.duration - from); this.clipAt = at; this.clipLen = len;
+    out.ear = c.createAnalyser(); out.ear.fftSize = 1024; src.buffer = buffer; src.connect(out.ear); out.ear.connect(out); out.connect(this.master);
+    out.gain.setValueAtTime(0, at); out.gain.linearRampToValueAtTime(buffer.vol || 1, at + 0.03); out.gain.setValueAtTime(buffer.vol || 1, at + len - 0.08); out.gain.linearRampToValueAtTime(0, at + len); src.start(at, from, len + 0.05);
+  },
   setOn(on) { this.on = on; if (this.master) this.master.gain.value = on ? 0.6 : 0; },
   pause() { if (this.ctx) this.ctx.suspend().catch(() => {}); },
 
-  tone(freq, at, len, vol, type = 'sine') {
+  tone(freq, at, len, vol, type = 'sine', out = this.master) {
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, at);
     g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, at + len);
-    o.connect(g).connect(this.master); o.start(at); o.stop(at + len + 0.05); return o;
+    o.connect(g).connect(out); o.start(at); o.stop(at + len + 0.05); return o;
   },
   schedule() {
-    if (this.ctx.state !== 'running') return;
+    if (this.ctx.state !== 'running' || this.still) return;
     const beat = 0.17;
     if (this.next < this.ctx.currentTime) this.next = this.ctx.currentTime + 0.05;
     while (this.next < this.ctx.currentTime + 0.4) {
       const [n, len] = this.melody[this.step % this.melody.length], f = 523.25 * 2 ** (n / 12);
-      this.tone(f, this.next, 0.9, 0.055); this.tone(f * 3, this.next, 0.35, 0.012); this.tone(f / 2, this.next, 0.6, 0.02, 'triangle');
+      this.tone(f, this.next, 0.9, 0.055, 'sine', this.music); this.tone(f * 3, this.next, 0.35, 0.012, 'sine', this.music); this.tone(f / 2, this.next, 0.6, 0.02, 'triangle', this.music);
       this.next += len * beat; this.step++;
       if (this.step % this.melody.length === 0) this.next += 2;
     }

@@ -10,8 +10,9 @@ reihum an einem Gerät, gegen den Computer oder mit mehreren Geräten im selben 
    die beim Host angezeigte Adresse eintippen. Die letzte Zahl genügt.
 4. Der Host startet. Freie Plätze übernimmt auf Wunsch der Computer.
 
-Wer die Verbindung verliert, wird automatisch gespielt und kommt von selbst zurück. Der Host muss die
-App geöffnet lassen. Technik: TCP-Port 47810, Suche per UDP-Port 47811.
+Wer die Verbindung verliert oder geht, wird vom Computer gespielt und kann jederzeit zurück: von selbst, solange die App offen ist,
+sonst über "Zurück ins Spiel" auf dem Titelbild. Fällt der Host aus, warten die anderen bis zu 15 Minuten. Er setzt das Spiel genauso
+fort, es geht am Anfang des letzten Zuges weiter. Gemerkt wird ein Spiel 12 Stunden (js/rejoin.js). Technik: TCP-Port 47810, Suche per UDP-Port 47811.
 
 ## Über Bluetooth spielen
 Geht ohne WLAN, ab Android 10. Alle tippen auf "Mehrere Geräte" und dann auf "Bluetooth", erlauben die Abfrage und
@@ -57,6 +58,7 @@ Ergebnis: app\build\outputs\apk\debug\app-debug.apk
 | looks.js | Auswahl von Figur und Mütze |
 | help.js | Erklärungen im Pausenmenü |
 | net.js | WLAN- und Bluetooth-Spiel: Abgleich zwischen den Geräten |
+| rejoin.js | Abfrage beim Verlassen, Rückkehr in ein laufendes Spiel, Meldungen |
 | lobby.js | Oberfläche für Hosten und Beitreten |
 | audio.js | Klänge und Musik |
 | mg_dorfplatz.js | Kulissen: Dorfplatz der Quiz- und Köpfchenspiele, Eismeer für „Wahr oder falsch“ |
@@ -80,6 +82,13 @@ Ergebnis: app\build\outputs\apk\debug\app-debug.apk
 | mg_hof.js | Kulissen dafür und fürs Puzzle: Burghof, Marktplatz, Malerhof, Werktisch |
 | mg_puzzle.js | Puzzle mit der Liste der geeigneten Fotos |
 | mg_zone.js | Laserflucht und Neonspur samt düsterer Kulisse |
+| hits.js | Liederliste für „Guess the Song“ (mit Anleitung für neue Lieder) und das Laden der Hörproben |
+| mg_song.js | „Guess the Song“ |
+| umrisse.js | Umrisse und echte Größen für „Wie groß ist das?“ (mit Anleitung für neue Dinge) |
+| mg_groesse.js | „Wie groß ist das?“ |
+| weltkarte.js, orte.js | Weltkarte und Fotos mit Koordinaten für „Wo liegt das?“ (mit Anleitung für neue Orte) |
+| mg_karte.js | „Wo liegt das?“ |
+| mg_doppel.js | Doppelgänger samt Wochenmarkt |
 | questions.js, wissen.js | Alle Fragen, neue einfach hinten anfügen |
 | credits.js | Urheber und Lizenzen der Fotos im Ordner img |
 
@@ -96,13 +105,16 @@ Es liegen immer zwei Sterne aus. Einer kostet 25 Münzen und zieht danach um.
 Die Sterne liegen immer weit auseinander: Mindestabstände STAR_GAP und STAR_NEXT stehen in game.js.
 
 ## Minispiele
-Nach jeder Runde kommt eines von 38 Minispielen, erst nach allen passenden wiederholt sich eines.
+Nach jeder Runde kommt eines von 42 Minispielen, erst nach allen passenden wiederholt sich eines.
 Münzen nach Platz: 10, 6, 3, 1 (RULES.mini in board.js), bei Gleichstand geteilt. Teamspiele: Sieger je 8, Verlierer je 2.
 Riesenschneeball: Gewinnt die Kugel, bekommt sie 10 und die anderen je 2, sonst die Gejagten je 6 und die Kugel 2.
 Die Fragen erscheinen Wort für Wort zum Mitlesen, die Zeit läuft erst danach. Tempo: `Lesen` in minigames.js.
 Bei den Quizspielen mit Buzzer sehen auf jedem Gerät alle die Antworten, tippen kann nur, wer gedrückt hat.
 Vor jedem Minispiel kann man statt "Los geht's" eine Testrunde wählen. Will das mindestens einer, spielen alle bis zu 60 Sekunden zur Probe, danach kommt wieder die Erklärung.
 Über "Minispiele" auf dem Titelbild lassen sich einzelne abwählen oder üben, im WLAN wählt der Host in der Lobby aus. Spielen mehrere an einem Gerät, bekommt jeder einen eigenen Bereich zum Steuern.
+
+„Guess the Song“ braucht Internet: Die Hörproben kommen beim Spielen direkt von Apple (iTunes-Suche). Es liegt keine Musik im Projekt, und die App speichert keine. Ohne Internet kommt das Spiel nicht vor.
+Vor jedem Spielstart fragt die App, welche Minispiele und welche Bonussterne vorkommen sollen.
 
 ## Items
 Höchstens fünf im Inventar, eines pro Zug vor dem Würfeln: Doppelwürfel, Schneeball,

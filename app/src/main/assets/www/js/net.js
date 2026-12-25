@@ -5,6 +5,7 @@
 //  - Entscheidungen (würfeln, Weg, Stern, Taxi) gehen als "in" an den Host und kommen
 //    als "dec" an alle zurück. Erst dann geht es auf allen Geräten weiter.
 //  - Wer die Verbindung verliert, wird vom Host automatisch gespielt und kann zurückkommen.
+//  - Fällt der Host aus, suchen ihn die anderen. Er kann das Spiel fortsetzen (resumeHost), siehe rejoin.js.
 // Die eigentliche Verbindung stellt die App bereit (LanLink.java und BtLink.java, unter Windows LanLink.cs, in JS als LanBridge).
 'use strict';
 
@@ -19,26 +20,36 @@ const Rng = {
 };
 
 const Net = {
-  PROTO: 37,           // erhöhen, wenn alte und neue App-Versionen nicht mehr zusammenpassen
+  PROTO: 44,           // erhöhen, wenn alte und neue App-Versionen nicht mehr zusammenpassen
   bridge: window.LanBridge || null,
   role: null,          // null | 'host' | 'guest'
   phase: 'lobby',      // lobby | game | over
   ui: null,            // Rückmeldungen an die Oberfläche, siehe Game.setupLan()
   bt: false,           // über Bluetooth statt WLAN
   id: '', name: '', ip: '',   // ip: Adresse im WLAN oder "bt:Spielnummer"
-  lobby: null,         // { host, rounds, bots, off: [abgewählte Minispiele], seats: [{ id, name } | null] }
+  gid: '', hostName: '',      // Kennung des Spiels, damit man genau dieses wiederfindet
+  holding: false,      // Host: hat ein Spiel fortgesetzt und wartet auf die anderen
+  lobby: null,         // { gid, host, rounds, bots, off: [abgewählte Minispiele], seats: [{ id, name } | null] }
 
   clean(name) { return String(name ?? '').replace(/\s+/g, ' ').trim().slice(0, 12); },
   newId() { return Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4); },
 
   // --- Verbindung -------------------------------------------------------------------
   host(name, id, rounds, look, off, bt) {
-    this.leave(); this.bt = !!bt; this.role = 'host'; this.name = name; this.id = id; this.phase = 'lobby'; this.guests = new Map();
-    this.lobby = { host: name, rounds, bots: true, off, seats: [{ id, name, ...this.freeLook(look, []) }, null, null, null] };
-    if (bt) this.bridge.hostBt(name); else this.bridge.host(name);
+    this.leave(); this.bt = !!bt; this.role = 'host'; this.name = name; this.id = id; this.phase = 'lobby'; this.guests = new Map(); this.gid = this.newId();
+    this.lobby = { gid: this.gid, host: name, rounds, bots: true, off, seats: [{ id, name, ...this.freeLook(look, []) }, null, null, null] };
+    this.openHost();
   },
-  join(ip, name, id, look) {
-    this.leave(); this.look = { char: look.char, hat: look.hat }; this.role = 'guest'; this.bt = ip.startsWith('bt:'); this.name = name; this.id = id; this.ip = ip; this.phase = 'lobby'; this.lobby = null; this.tries = 0; this.joined = false;
+  openHost() { if (this.bt) this.bridge.hostBt(this.name); else this.bridge.host(this.name + '\n' + this.gid); },
+  // Gespeichertes Spiel fortsetzen (siehe rememberHost): Alle anderen gelten als weg, bis sie sich melden
+  resumeHost(b) {
+    this.leave(); this.bt = b.bt; this.role = 'host'; this.name = b.name; this.id = b.id; this.gid = b.gid; this.phase = 'game'; this.guests = new Map(); this.lobby = b.lobby; this.lobby.address = '';
+    this.startData = b.data; this.players = b.data.players; this.inbox = new Map(); this.holding = true; this.tries = 0;
+    for (const p of this.players) { p.away = !p.isBot && p.id !== this.id; p.awaySince = Date.now(); p.lastEmote = 0; } this.openHost();
+  },
+  // back: gemerktes Spiel, in das man zurück will. Dann wird gesucht, bis es gefunden ist
+  join(ip, name, id, look, back) {
+    this.leave(); this.look = { char: look.char, hat: look.hat }; this.role = 'guest'; this.bt = ip.startsWith('bt:'); this.name = name; this.id = id; this.ip = ip; this.phase = 'lobby'; this.lobby = null; this.tries = 0; this.since = 0; this.joined = this.back = !!back; this.gid = back ? back.gid : ''; this.hostName = back ? back.host : '';
     this.bridge.join(ip);
   },
   leave() {
@@ -46,17 +57,18 @@ const Net = {
     if (this.role === 'guest') this.send(0, { t: 'leave' });
     clearTimeout(this.retry);
     if (this.role) this.bridge.stop();
-    this.role = null; this.lobby = null; this.clearTurn(); this.turn = null;
+    this.role = null; this.lobby = null; this.holding = this.seek = this.hostLeft = false; this.clearTurn(); this.turn = null;
   },
   send(id, msg) { this.bridge.send(id, JSON.stringify(msg)); },
 
   // Aufruf aus der App
   onNative(type, id, text) {
-    if (type === 'found') { const [ip, name] = text.split('\n'); this.ui.found(ip, this.clean(name)); return; }
+    if (type === 'found') { const [ip, name, gid] = text.split('\n'); if (this.role !== 'guest') this.ui.found(ip, this.clean(name), gid); else if (this.seek) this.sought(ip, this.clean(name), gid); return; }
     if (type === 'bt') { this.ui.bluetooth(text); return; }
     if (!this.role) return;
-    if (type === 'hosting') { this.lobby.address = text; this.ui.lobby(); }
-    if (type === 'error') { if (this.role === 'host') this.fail(this.bt ? 'Dieses Gerät kann kein Spiel über Bluetooth eröffnen. Lass jemand anderen hosten oder nutzt das WLAN.' : 'Das Spiel konnte nicht eröffnet werden. Ist das WLAN eingeschaltet?'); else this.lost(); }
+    if (type === 'hosting') { this.lobby.address = text; if (this.holding) this.ui.hosting(); else if (this.phase !== 'game') this.ui.lobby(); }
+    if (type === 'error') { if (this.holding && ++this.tries < 5) { clearTimeout(this.retry); this.retry = setTimeout(() => this.openHost(), 1500); }   // nach einem Absturz ist der Anschluss manchmal noch kurz belegt
+    else if (this.role === 'host') this.fail(this.bt ? 'Dieses Gerät kann kein Spiel über Bluetooth eröffnen. Lass jemand anderen hosten oder nutzt das WLAN.' : 'Das Spiel konnte nicht eröffnet werden. Ist das WLAN eingeschaltet?'); else this.lost(); }
     if (type === 'open' && this.role === 'guest') this.send(0, { t: 'hello', v: this.PROTO, id: this.id, name: this.name, look: this.look });
     if (type === 'close') { if (this.role === 'host') this.guestGone(id); else this.lost(); }
     if (type === 'msg') {
@@ -131,8 +143,8 @@ const Net = {
   pushLobby() { this.all({ t: 'lobby', lobby: this.lobby }); this.ui.lobby(); },
   all(msg) { for (const c of this.guests.keys()) this.send(c, msg); },
   setAway(i, on, now) {
-    const p = this.players[i]; if (!p) return;
-    p.away = on; p.awaySince = now ? 0 : Date.now(); this.all({ t: 'away', i, on }); this.ui.away();
+    const p = this.players[i]; if (!p) return; const news = !!p.away !== on;
+    p.away = on; p.awaySince = now ? 0 : Date.now(); this.all({ t: 'away', i, on, bye: !!now, news }); if (news) this.ui.away(i, on, !!now); else this.ui.away();
   },
   start(data) {
     this.phase = 'game'; this.startData = data; this.players = data.players; this.inbox = new Map(); this.turn = null; this.clearTurn();
@@ -148,23 +160,32 @@ const Net = {
 
   // --- Mitspieler ------------------------------------------------------------------------
   fromHost(m) {
-    if (m.t === 'you') { this.id = m.id; this.joined = true; this.tries = 0; this.ui.joined(m.id); }
+    if (m.t === 'you') { this.id = m.id; this.joined = true; this.tries = this.since = 0; this.hostLeft = false; this.ui.joined(m.id); }
     if (m.t === 'no') this.fail(this.clean2(m.why));
-    if (m.t === 'bye') this.fail('Der Host hat das Spiel beendet.');
-    if (m.t === 'lobby') { this.lobby = m.lobby; this.ui.lobby(); }
+    if (m.t === 'bye') { if (this.phase !== 'game') return this.fail('Der Host hat das Spiel beendet.'); this.hostLeft = true; this.lost(); }
+    if (m.t === 'lobby') { this.lobby = m.lobby; this.gid = m.lobby.gid || ''; this.hostName = m.lobby.host; this.ui.lobby(); }
     if (m.t === 'start') { this.phase = 'game'; this.players = m.data.players; this.turn = null; this.clearTurn(); this.ui.start(m.data); }
     if (m.t === 'turn') { this.turn = m.snap; if (this.onTurn) this.onTurn(); }
     if (m.t === 'ms' && this.onMini && this.app && m.k === this.app()) this.onMini(m.s);
     if (m.t === 'dec') { this.decs.set(m.k, m.v); this.settle(m.k); }
     if (m.t === 'emo') this.ui.emote(m.i, m.e);
-    if (m.t === 'away' && this.players && this.players[m.i]) { this.players[m.i].away = !!m.on; this.ui.away(); }
+    if (m.t === 'away' && this.players && this.players[m.i]) { this.players[m.i].away = !!m.on; if (m.news) this.ui.away(m.i, !!m.on, m.bye); else this.ui.away(); }
   },
   clean2(t) { return String(t || 'Beitritt nicht möglich.').slice(0, 160); },
   lost() {
     if (!this.joined) return this.fail(this.bt ? 'Die Verbindung über Bluetooth hat nicht geklappt. Geht näher zusammen und versucht es noch einmal.' : 'Unter dieser Adresse wurde kein Spiel gefunden. Sind beide Geräte im selben WLAN?');
     if (this.phase === 'over') return this.fail('Die Verbindung zum Host ist beendet.');
-    if (++this.tries > 20) return this.fail('Die Verbindung zum Host ist verloren gegangen.');
-    this.ui.reconnecting(); clearTimeout(this.retry); this.retry = setTimeout(() => this.bridge.join(this.ip), 1500);
+    // In einem laufenden Spiel lange warten, der Host kann es fortsetzen
+    if (!this.since) this.since = Date.now(); if (Date.now() - this.since > (this.phase === 'game' || this.back ? 15 * 60000 : 40000)) return this.fail('Die Verbindung zum Host ist verloren gegangen.');
+    this.ui.reconnecting(this.hostLeft); clearTimeout(this.retry); this.seek = false; const direct = () => { this.seek = false; this.bridge.join(this.ip); };
+    // Abwechselnd die alte Adresse versuchen und neu suchen, denn der Host kann eine neue bekommen haben
+    this.retry = setTimeout(() => {
+      if (++this.tries % 2) return direct(); this.seek = true; if (this.bt) this.bridge.searchBt(); else this.bridge.search(); this.retry = setTimeout(direct, this.bt ? 7000 : 2600);
+    }, 1200);
+  },
+  sought(ip, name, gid) {
+    if (gid ? gid !== this.gid : !name || !this.hostName.startsWith(name)) return;   // über Bluetooth kommt nur der Name an
+    this.seek = false; clearTimeout(this.retry); this.ip = ip; this.bridge.join(ip);
   },
   // Wartet auf den Spielstand für Zug "no". Wer hinterherhinkt, springt direkt zum neuesten.
   nextTurn(no) {

@@ -106,6 +106,9 @@ public class MainActivity extends Activity implements SensorEventListener {
         @JavascriptInterface public void drop(int id) { lan.drop(id); }
         @JavascriptInterface public void stop() { bt.stop(); lan.stop(); listen(false); }
         @JavascriptInterface public String address() { return lan.address(); }
+        /** Spielstände sofort sichern, siehe saves in js/game.js */
+        @JavascriptInterface public void keep(String key, String text) { getSharedPreferences("saves", MODE_PRIVATE).edit().putString(key, text).apply(); }
+        @JavascriptInterface public String kept(String key) { return getSharedPreferences("saves", MODE_PRIVATE).getString(key, ""); }
         /** 120 Hz erlauben (true) oder auf 60 Hz bleiben */
         @JavascriptInterface public void fast(boolean on) { runOnUiThread(() -> displayRate(on)); }
         @JavascriptInterface public int maxHz() { return Math.round(displayMode(true).getRefreshRate()); }

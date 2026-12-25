@@ -2,6 +2,8 @@
 // Finale, Siegerehrung und Emojis.
 // Wie überall gilt fürs WLAN: Was den Spielstand ändert, nutzt Rng/pick(), reine Optik Math.random().
 'use strict';
+// Bonussterne der Siegerehrung: [Zählwert in stats, Name, Einheit, Zeichen und Text in der Auswahl]
+const BONUS = [['steps', 'Wandervogel', 'Felder gelaufen', '🥾', 'am weitesten gelaufen'], ['items', 'Item-Profi', 'Items benutzt', '🎒', 'die meisten Items'], ['bad', 'Pechvogel', 'Münzen durch Pech verloren', '🌧️', 'am meisten Pech gehabt']];
 
 const EXTRA = {
   finaleRounds: 3,      // so viele letzte Runden gelten die Finalregeln
@@ -166,8 +168,9 @@ Object.assign(Game.prototype, {
     const c = { x: -4, z: 22.5 }, base = heightAt(c.x, c.z) + 0.05, all = this.players; this.stage = true; this.focus = new THREE.Vector3(c.x, base, c.z); Sound.play('star');
     const jump = (p, b, d, high) => { const a = p.mesh.position.clone(); this.turnTo(p, 0); return this.tween(d, t => { p.mesh.position.lerpVectors(a, b, t); p.mesh.position.y += Math.sin(t * Math.PI) * high; }); };
     await Promise.all(all.map((p, i) => { const x = c.x + (i - (all.length - 1) / 2) * 2; return jump(p, new THREE.Vector3(x, Math.max(base, heightAt(x, c.z)), c.z), 1.4, 5); })); this.check(run);
-    this.showCard('Siegerehrung', 'Jetzt gibt es noch Bonussterne!'); await this.wait(2.4); this.check(run);
-    for (const [key, title, unit] of [['steps', 'Wandervogel', 'Felder gelaufen'], ['items', 'Item-Profi', 'Items benutzt'], ['bad', 'Pechvogel', 'Münzen durch Pech verloren']]) {
+    const extra = BONUS.filter(b => !this.state.noBonus.includes(b[0]));
+    this.showCard('Siegerehrung', extra.length === 0 ? 'Wer hat gewonnen?' : extra.length === 1 ? 'Jetzt gibt es noch einen Bonusstern!' : 'Jetzt gibt es noch Bonussterne!'); await this.wait(2.4); this.check(run);
+    for (const [key, title, unit] of extra) {
       const best = Math.max(...all.map(p => p.stats[key])); if (!best) continue; const who = all.filter(p => p.stats[key] === best);
       this.showCard(title, `Wer hat die meisten ${unit.split(' ')[0]} ${unit.split(' ').slice(1).join(' ')}?`); Sound.play('roll'); await this.wait(2); this.check(run);
       this.showCard(title, `${who.map(p => p.name).join(' und ')}: ${best} ${unit}`, 'star'); Sound.play('star');

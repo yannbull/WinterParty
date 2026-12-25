@@ -11,6 +11,7 @@
 //   moving(s) → true wenn ein Spiel vom Typ 'pad' gerade flüssige 60 Bilder braucht,
 //   satz(s) → Text, der gerade Wort für Wort zum Mitlesen erscheint, sonst null. In panel() steht er als frage(Text). So lange steht das Spiel still.
 //   frueh: true = step() läuft beim Lesen trotzdem weiter, nur die Uhren s.t und s.qt stehen, satzKey(s): Kennung des Satzes, sonst s.i,
+//   still: true = ohne Hintergrundmusik, note: Hinweis in der Auswahl, free() räumt am Ende auf,
 //   bank: Liste in QUESTIONS, aus der s.qs[s.i] die Nummer der aktuellen Frage ist, oder Funktion: Eintrag → [Liste, Nummer],
 //   make(n, E) → s, step(s, dt, I, E) → true wenn fertig, bot(s, i, E, dt) → Eingabe,
 //   build(G, s), draw(G, s, dt), camera(G, s), score(s, i), left(s), result(s) → Punkte | { win: Team }, team(s) })
@@ -18,7 +19,7 @@
 
 const MiniGames = {
   list: [],
-  NEW: ['puzzle', 'laser', 'neon'],   // bekommen in den Listen das Schild „Neu“. Beim nächsten Zuwachs hier austauschen
+  NEW: ['karte', 'doppel'],   // bekommen in den Listen das Schild „Neu“. Beim nächsten Zuwachs hier austauschen
   badge(id) { return this.NEW.includes(id) ? ' <em class="neu">Neu</em>' : ''; },
   register(game) { this.list.push(game); },
   get(id) { return this.list.find(g => g.id === id); },
@@ -210,7 +211,7 @@ class MiniRun {
   }
   reopen() { this.stage.close(); this.humans.forEach(p => Object.assign(this.inputs[p.index], { x: 0, y: 0, h: false, a: null })); this.asked = undefined; this.panelKey = null; this.open(this.game); this.flush(); }
   open(game) {
-    this.pass = this.st.no; this.game = game; this.root.classList.remove('wait'); this.el('.mg-big').textContent = ''; this.stage = new MiniStage(this.app.world, this.players); this.stage.run = this; game.build(this.stage, this.st.s); this.view = this.st.s; this.app.world.alt = this.stage;
+    this.pass = this.st.no; this.game = game; Sound.hush(!!game.still); this.root.classList.remove('wait'); this.el('.mg-big').textContent = ''; this.stage = new MiniStage(this.app.world, this.players); this.stage.run = this; game.build(this.stage, this.st.s); this.view = this.st.s; this.app.world.alt = this.stage;
     if (game.ctl.tilt && this.humans.length === 1) Tilt.start(); this.el('header b').textContent = game.name; this.buildPads(); this.flash = 0;
   }
 
@@ -273,8 +274,10 @@ class MiniRun {
   tick(dt) {
     const st = this.st, g = this.game; st.t += dt;
     if (st.ph === 'intro') {
-      this.players.forEach((p, i) => { st.ready[i] = this.auto(i) || this.inputs[i].r > st.no; st.want[i] = !p.isBot && this.inputs[i].w > st.no; });
-      if (st.t > (this.humans.length || Net.role ? 0.8 : 3) && st.ready.every(Boolean) || Net.role && st.t > 30) { st.ph = 'count'; st.t = 0; st.test = st.want.some(Boolean); this.players.forEach((p, i) => { this.used[i] = this.inputs[i].b; }); }
+      // Es geht erst los, wenn alle zugestimmt haben. Ausgenommen sind Computer, Abwesende und Geräte, die sich 20 s nicht gemeldet haben (App im Hintergrund)
+      const asleep = i => Net.role === 'host' && !this.players[i].local && performance.now() - this.heard[i] > 20000;
+      this.players.forEach((p, i) => { st.ready[i] = this.auto(i) || asleep(i) || this.inputs[i].r > st.no; st.want[i] = !p.isBot && this.inputs[i].w > st.no; });
+      if (st.t > (this.humans.length || Net.role ? 0.8 : 3) && st.ready.every(Boolean)) { st.ph = 'count'; st.t = 0; st.test = st.want.some(Boolean); this.players.forEach((p, i) => { this.used[i] = this.inputs[i].b; }); }
     } else if (st.ph === 'count') { if (st.t > 3) { st.ph = 'play'; st.t = 0; this.players.forEach((p, i) => { this.used[i] = this.inputs[i].b; this.ducks[i] = this.inputs[i].d; }); } }
     else if (st.ph === 'play') {
       if (st.test) {
@@ -347,7 +350,7 @@ class MiniRun {
     }
   }
   close() {
-    this.no(Game.STOP); Tilt.stop(); Net.onMini = null; removeEventListener('keydown', this.keys); removeEventListener('keyup', this.keys); this.root.remove(); if (this.stage) { this.app.world.alt = null; this.stage.close(); }
+    this.no(Game.STOP); Tilt.stop(); Sound.hush(false); if (this.game && this.game.free) this.game.free(); Net.onMini = null; removeEventListener('keydown', this.keys); removeEventListener('keyup', this.keys); this.root.remove(); if (this.stage) { this.app.world.alt = null; this.stage.close(); }
   }
 }
 
@@ -385,26 +388,47 @@ Object.assign(Game.prototype, {
   closeMini() { if (this.mini) { this.mini.close(); this.mini = null; } },
 
   // --- Auswählen für das Spiel und Üben, vom Titelbild oder als Host aus der Lobby -------------------------
-  openMinis(mode = this.miniMode || 'wahl') { this.miniMode = mode; $('minimode').hidden = !!Net.role; this.drawMinis(); this.showPanel('training'); $('training').scrollTop = 0; },
+  // mode: wahl = auswählen, ueben, start = letzte Abfrage vor dem Spiel, mit Bonussternen und Startknopf
+  openMinis(mode = this.miniMode === 'ueben' ? 'ueben' : 'wahl') {
+    const start = mode === 'start'; this.miniMode = mode; $('minimode').hidden = !!Net.role || start; $('startbar').hidden = $('bonuswahl').hidden = !start; $('training').classList.toggle('start', start); $('credits').hidden = start; $('minititle').textContent = start ? 'Was soll vorkommen?' : 'Minispiele';
+    if (start) Hits.check().then(() => { if (!$('training').hidden) this.drawMinis(); }); this.drawMinis(); this.showPanel('training'); $('training').scrollTop = 0;
+  },
+  // Startknopf der Abfrage. Sind in der Lobby inzwischen alle gegangen, geht es dorthin zurück
+  startGame() { if (!Net.role) return this.newGame(); if (this.lanReady()) this.startLan(); else this.closeMinis(); },
+  // Was im Spiel nicht vorkommen darf: das Abgewählte und ohne Internet auch „Guess the Song“
+  offNow(off) { return Hits.online === false && !off.includes('song') ? [...off, 'song'] : [...off]; },
+  setBonus(list) { this.noBonus = list; this.savePrefs(); this.drawMinis(); },
   closeMinis() { if (Net.role) { this.drawLobby(); this.showPanel('lobby'); } else this.showPanel('main'); },
   setOff(off) { this.off = off; this.savePrefs(); if (Net.role === 'host') { Net.lobby.off = [...off]; Net.pushLobby(); } this.drawMinis(); },
   drawMinis() {
-    const pickMode = this.miniMode === 'wahl', all = MiniGames.list.length, on = all - this.off.length, L = Net.lobby;
+    const pickMode = this.miniMode !== 'ueben', all = MiniGames.list.length, on = all - this.off.length, L = Net.lobby;
     const n = L ? (L.bots ? 4 : L.seats.filter(Boolean).length) : this.kinds.filter(k => k !== 'aus').length;
     for (const m of ['wahl', 'ueben']) $('mode-' + m).setAttribute('aria-pressed', m === this.miniMode);
     $('mini-alle').hidden = $('mini-keine').hidden = !pickMode; $('mini-alle').disabled = on === all; $('mini-keine').disabled = !on; $('traininglist').classList.toggle('wahl', pickMode);
-    $('minihint').textContent = !pickMode ? 'Tippe auf ein Spiel, um es zu üben.' : !on ? 'Ihr spielt ohne Minispiele.' : n > 1 && !MiniGames.fits(n, this.off).length ? `Zu ${n === 2 ? 'zweit' : n === 3 ? 'dritt' : 'viert'} geht keines davon, bitte noch eins anschalten.` : `${on} von ${all} kommen im Spiel vor.`;
-    for (const b of $('traininglist').querySelectorAll('button')) if (pickMode) b.setAttribute('aria-pressed', !this.off.includes(b.dataset.id)); else b.removeAttribute('aria-pressed');
+    $('minihint').textContent = !pickMode ? 'Tippe auf ein Spiel, um es zu üben.' : !on ? 'Ihr spielt ohne Minispiele.' : n > 1 && !MiniGames.fits(n, this.off).length ? `Zu ${n === 2 ? 'zweit' : n === 3 ? 'dritt' : 'viert'} geht keines davon, bitte noch eins anschalten.` : `${on} von ${all} kommen im Spiel vor.${Hits.online === false && !this.off.includes('song') ? ' Guess the Song fällt aus, weil das Internet fehlt.' : ''}`;
+    for (const b of $('traininglist').querySelectorAll('.gruppe')) {
+      const list = this.groupOf(b.dataset.kind), off = b.dataset.kind === 'bonus' ? this.noBonus : this.off, n = list.filter(id => !off.includes(id)).length;
+      b.disabled = !pickMode; if (pickMode) b.setAttribute('aria-checked', n === list.length ? 'true' : n ? 'mixed' : 'false'); else b.removeAttribute('aria-checked'); b.lastElementChild.textContent = pickMode ? `${n} von ${list.length}` : '';
+    }
+    for (const b of $('bonuswahl').querySelectorAll('[data-bonus]')) b.setAttribute('aria-pressed', !this.noBonus.includes(b.dataset.bonus));
+    for (const b of $('traininglist').querySelectorAll('[data-id]')) if (pickMode) b.setAttribute('aria-pressed', !this.off.includes(b.dataset.id)); else b.removeAttribute('aria-pressed');
   },
+  groupOf(kind) { return kind === 'bonus' ? BONUS.map(b => b[0]) : MiniGames.list.filter(g => g.kind === kind).map(g => g.id); },
   setupTraining() {
+    const head = (k, t) => `<button type="button" class="gruppe" role="checkbox" data-kind="${k}"><b>${t}</b><small></small></button>`;
     const names = { action: 'Action', team: 'Team', quiz: 'Quiz und Köpfchen', buzzer: 'Quiz mit Buzzer', ruhig: 'Gemütlich' };
-    $('traininglist').innerHTML = Object.entries(names).map(([k, t]) => `<h3>${t}</h3><div class="minigrid">${MiniGames.list.filter(g => g.kind === k).map(g => `<button type="button" data-id="${g.id}"><i>${g.icon}</i><span>${g.name}${MiniGames.badge(g.id)}${g.needs ? `<small>nur zu ${g.needs.map(n => ({ 2: 'zweit', 3: 'dritt', 4: 'viert' })[n]).join(' oder ')}</small>` : ''}</span></button>`).join('')}</div>`).join('');
-    $('credits').addEventListener('toggle', () => { $('creditlist').innerHTML = PHOTO_CREDITS.map(([f, a, l]) => `<li>${esc(f.replaceAll('_', ' '))}: ${esc(a)}, ${esc(l)}</li>`).join(''); }, { once: true });
+    $('traininglist').innerHTML = `<div id="bonuswahl" hidden>${head('bonus', 'Bonussterne am Ende')}<div class="minigrid">${BONUS.map(([k, t, , e, s]) => `<button type="button" data-bonus="${k}"><i>${e}</i><span>${t}<small>${s}</small></span></button>`).join('')}</div></div>` + Object.entries(names).map(([k, t]) => `${head(k, t)}<div class="minigrid">${MiniGames.list.filter(g => g.kind === k).map(g => `<button type="button" data-id="${g.id}"><i>${g.icon}</i><span>${g.name}${MiniGames.badge(g.id)}${g.needs ? `<small>nur zu ${g.needs.map(n => ({ 2: 'zweit', 3: 'dritt', 4: 'viert' })[n]).join(' oder ')}</small>` : ''}${g.note ? `<small>${g.note}</small>` : ''}</span></button>`).join('')}</div>`).join('');
+    $('credits').addEventListener('toggle', () => { $('creditlist').innerHTML = PHOTO_CREDITS.map(([f, a, l]) => `<li>${esc(f.replaceAll('_', ' '))}: ${esc(a)}, ${esc(l)}</li>`).join('') + TIER_CREDITS; }, { once: true });
     const tap = (id, f) => $(id).addEventListener('click', e => { Sound.start(); Sound.play('tap'); f(e); });
     tap('training-open', () => this.openMinis()); tap('trainingback', () => this.closeMinis()); for (const m of ['wahl', 'ueben']) tap('mode-' + m, () => this.openMinis(m));
     tap('mini-alle', () => this.setOff([])); tap('mini-keine', () => this.setOff(MiniGames.list.map(g => g.id)));
+    tap('startgo', () => this.startGame());
     tap('traininglist', e => {
-      const b = e.target.closest('button'), id = b && b.dataset.id; if (!id) return; if (this.miniMode === 'ueben') return this.practice(id);
+      const b = e.target.closest('button'), id = b && b.dataset.id, flip = (list, x) => (list.includes(x) ? list.filter(y => y !== x) : [...list, x]); if (!b) return;
+      if (b.dataset.bonus) return this.setBonus(flip(this.noBonus, b.dataset.bonus));
+      // Ganze Gruppe: Sind alle an, gehen alle aus, sonst gehen alle an
+      if (b.dataset.kind) { const k = b.dataset.kind, list = this.groupOf(k), old = k === 'bonus' ? this.noBonus : this.off, rest = old.filter(x => !list.includes(x)), next = rest.length === old.length ? [...rest, ...list] : rest; return k === 'bonus' ? this.setBonus(next) : this.setOff(next); }
+      if (!id) return; if (this.miniMode === 'ueben') return this.practice(id);
       this.setOff(this.off.includes(id) ? this.off.filter(x => x !== id) : [...this.off, id]);
     });
   },

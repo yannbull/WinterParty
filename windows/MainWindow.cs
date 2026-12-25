@@ -4,8 +4,10 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
@@ -35,6 +37,7 @@ namespace WinterParty
   const w = window.chrome.webview, send = (...a) => w.postMessage(a.join('\n')); let address = '';
   const b = { address: () => address, awake: on => send('awake', on ? 1 : 0), send: (id, text) => send('send', id, text) };
   for (const k of ['host', 'search', 'join', 'drop', 'stop', 'quit', 'window']) b[k] = (...a) => send(k, ...a);
+  const kept = KEPT; b.kept = k => kept[k] || ''; b.keep = (k, text) => { kept[k] = text; send('keep', k, text); };
   window.LanBridge = b;
   w.addEventListener('message', e => { const [type, id, ...text] = e.data.split('\n'); if (type === 'address') address = text[0]; else Net.onNative(type, +id, text.join('\n')); });
 })();";
@@ -94,7 +97,7 @@ namespace WinterParty
             core.NavigationStarting += (o, e) => { if (!e.Uri.StartsWith(Home, StringComparison.Ordinal)) e.Cancel = true; };
             core.ProcessFailed += (o, e) => { if (Program.Test != null) File.AppendAllText(Path.Combine(Program.Data, "log.txt"), DateTime.Now.ToString("T") + " " + e.ProcessFailedKind + " " + e.Reason + " " + e.ExitCode + " " + e.ProcessDescription + "\n"); if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) BeginInvoke((Action)Restart); };
             web.PreviewKeyDown += (o, e) => { if (e.KeyCode == Keys.F11) FullScreen(!full); };
-            await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge);
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge.Replace("KEPT", Kept()));
             core.Navigate(Home + "index.html");
             web.Focus();
         }
@@ -127,6 +130,8 @@ namespace WinterParty
             CoreWebView2Environment env = web.CoreWebView2.Environment;
             var url = new Uri(e.Request.Uri);
             if (url.Scheme == "data" || url.Scheme == "blob") return;
+            // Nur die Hörproben für „Guess the Song“ dürfen aus dem Internet kommen
+            if (url.Scheme == "https" && (url.Host == "itunes.apple.com" || url.Host.EndsWith(".itunes.apple.com", StringComparison.Ordinal))) return;
             string path = Uri.UnescapeDataString(url.AbsolutePath).TrimStart('/');
             ZipArchiveEntry file = e.Request.Uri.StartsWith(Home, StringComparison.Ordinal) ? game.GetEntry(path) ?? game.GetEntry(path.Replace('/', '\\')) : null;
             if (file == null) { e.Response = env.CreateWebResourceResponse(null, 404, "Not Found", ""); return; }
@@ -136,6 +141,35 @@ namespace WinterParty
             Types.TryGetValue(Path.GetExtension(path), out string type);
             e.Response = env.CreateWebResourceResponse(m, 200, "OK", "Content-Type: " + (type ?? "application/octet-stream") + "\nCache-Control: no-store");
         }
+
+        // --- Spielstände sofort sichern, siehe saves in js/game.js -----------------------
+        static string Folder { get { return Path.Combine(Program.Data, "saves"); } }
+
+        static void Keep(string key, string text)
+        {
+            if (!Regex.IsMatch(key, @"^[a-z0-9.]{1,40}$")) return;
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                string file = Path.Combine(Folder, key + ".json"), fresh = file + ".neu";
+                File.WriteAllText(fresh, text);   // erst fertig schreiben, dann tauschen: nie ein halber Spielstand
+                if (File.Exists(file)) File.Replace(fresh, file, null); else File.Move(fresh, file);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { /* dann bleibt der Speicher des Browsers */ }
+        }
+
+        /// <summary>Alle Spielstände als JavaScript-Objekt { Name: Text }</summary>
+        static string Kept()
+        {
+            try
+            {
+                if (!Directory.Exists(Folder)) return "{}";
+                return "{" + string.Join(",", Directory.GetFiles(Folder, "*.json").Select(f => Quote(Path.GetFileNameWithoutExtension(f)) + ":" + Quote(File.ReadAllText(f)))) + "}";
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return "{}"; }
+        }
+
+        static string Quote(string t) { return "\"" + string.Concat(t.Select(c => c < ' ' || c == '"' || c == '\\' || c > '~' ? "\\u" + ((int)c).ToString("x4") : c.ToString())) + "\""; }
 
         // --- Seite → Windows ---------------------------------------------------------
         void FromPage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
@@ -152,6 +186,7 @@ namespace WinterParty
                 case "send": string[] m = x.Split(new[] { '\n' }, 2); if (m.Length == 2 && int.TryParse(m[0], out int to)) lan.Send(to, m[1]); break;
                 case "drop": if (int.TryParse(x, out int id)) lan.Drop(id); break;
                 case "stop": lan.Stop(); break;
+                case "keep": string[] s = x.Split(new[] { '\n' }, 2); if (s.Length == 2) Keep(s[0], s[1]); break;
                 case "awake": SetThreadExecutionState(x == "1" ? 0x80000003 : 0x80000000); break;   // Bildschirm während des Spiels anlassen
                 case "window": FullScreen(!full); break;
                 case "quit": Close(); break;
