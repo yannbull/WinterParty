@@ -66,6 +66,7 @@ const Net = {
   onNative(type, id, text) {
     if (type === 'found') { const [ip, name, gid] = text.split('\n'); if (this.role !== 'guest') this.ui.found(ip, this.clean(name), gid); else if (this.seek) this.sought(ip, this.clean(name), gid); return; }
     if (type === 'bt') { this.ui.bluetooth(text); return; }
+    if (type === 'update') { Update.on(id, text); return; }
     if (!this.role) return;
     if (type === 'hosting') { this.lobby.address = text; if (this.holding) this.ui.hosting(); else if (this.phase !== 'game') this.ui.lobby(); }
     if (type === 'error') { if (this.holding && ++this.tries < 5) { clearTimeout(this.retry); this.retry = setTimeout(() => this.openHost(), 1500); }   // nach einem Absturz ist der Anschluss manchmal noch kurz belegt

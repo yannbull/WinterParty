@@ -16,7 +16,7 @@ namespace WinterParty
         public static readonly string Data = Test ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WinterParty");
 
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             // Die Hilfsdateien stecken in der .exe, damit es bei einer einzigen Datei bleibt
             AppDomain.CurrentDomain.AssemblyResolve += (s, e) =>
@@ -24,7 +24,7 @@ namespace WinterParty
                 byte[] b = Resource(new AssemblyName(e.Name).Name + ".dll");
                 return b == null ? null : Assembly.Load(b);
             };
-            using (var once = new Mutex(true, "WinterParty.Spiel", out bool first))
+            using (var once = Once(args, out bool first))
             {
                 if (!first && Test == null) { ShowOther(); return; }
                 Application.EnableVisualStyles();
@@ -32,6 +32,14 @@ namespace WinterParty
                 Start();
                 GC.KeepAlive(once);
             }
+        }
+
+        static Mutex Once(string[] args, out bool first)
+        {
+            if (args.Length > 0) Updater.After(args);   // gleich nach einem Update läuft die alte Version noch kurz
+            var m = new Mutex(true, "WinterParty.Spiel", out first);
+            if (first && args.Length == 0) Updater.After(args);
+            return m;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

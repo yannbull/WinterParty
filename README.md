@@ -5,6 +5,15 @@
 Brettspiel-Party für Samsung-Handys und -Tablets (Android 8 oder neuer), 2 bis 8 Figuren:
 an einem Gerät bis zu 4 (reihum oder gegen den Computer), mit mehreren Geräten im selben WLAN oder über Bluetooth bis zu 8. Braucht kein Internet.
 
+## Installieren und aktualisieren
+Unter [Releases](https://github.com/yannbull/WinterParty/releases/latest) liegen WinterParty.apk für Android und WinterParty.exe für Windows.
+Ab Version 0.44.0 sucht das Spiel bei jedem Start auf GitHub nach einer neueren Version und bietet sie auf dem Titelbild an.
+Nach einem Tipp auf "Aktualisieren" lädt es sie, vergleicht die Prüfsumme und baut sie ein. Unter Android fragt das System dabei noch einmal nach,
+beim ersten Mal auch nach der Erlaubnis für Apps aus dieser Quelle. Unter Windows startet das Spiel von selbst neu.
+Ohne Internet startet es ganz normal. An GitHub geht dabei nur die Anfrage nach der neuesten Version, keine Daten aus dem Spiel.
+Technik: js/update.js, Updater.java und windows/Updater.cs. Ein Release braucht den Namen `v` plus Version (zum Beispiel `v0.44.0`) und genau diese beiden Dateien.
+Die APK muss immer mit demselben Schlüssel signiert sein, sonst lehnt Android das Update ab.
+
 ## Im WLAN spielen
 1. Alle installieren dieselbe Version der App und verbinden sich mit demselben WLAN (kein Gast-WLAN).
 2. Eine Person tippt auf "Mehrere Geräte" und "Spiel hosten".
@@ -62,6 +71,7 @@ Ergebnis: app\build\outputs\apk\debug\app-debug.apk
 | net.js | WLAN- und Bluetooth-Spiel: Abgleich zwischen den Geräten |
 | rejoin.js | Abfrage beim Verlassen, Rückkehr in ein laufendes Spiel, Meldungen |
 | lobby.js | Oberfläche für Hosten und Beitreten |
+| update.js | Suche nach einer neuen Version auf GitHub |
 | audio.js | Klänge und Musik |
 | mg_dorfplatz.js | Kulissen: Dorfplatz der Quiz- und Köpfchenspiele, Eismeer für „Wahr oder falsch“ |
 | fotos.js | Fotos und Antworten für „Was ist das?“ |

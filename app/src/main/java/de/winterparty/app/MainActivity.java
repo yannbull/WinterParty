@@ -34,6 +34,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     private WebView web;
     private LanLink lan;
     private BtLink bt;
+    private Updater updater;
     private WifiManager.MulticastLock multicast;
     private SensorManager sensors;
     private boolean tilting;
@@ -57,6 +58,7 @@ public class MainActivity extends Activity implements SensorEventListener {
         s.setTextZoom(100);
         lan = new LanLink(this::toPage);
         bt = new BtLink(getApplicationContext(), lan, this::toPage);
+        updater = new Updater(this, this::toPage);
         WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         if (wifi != null) {
             multicast = wifi.createMulticastLock("winterparty");
@@ -112,6 +114,13 @@ public class MainActivity extends Activity implements SensorEventListener {
         /** 120 Hz erlauben (true) oder auf 60 Hz bleiben */
         @JavascriptInterface public void fast(boolean on) { runOnUiThread(() -> displayRate(on)); }
         @JavascriptInterface public int maxHz() { return Math.round(displayMode(true).getRefreshRate()); }
+        /** Neue Version von GitHub, siehe js/update.js und Updater.java */
+        @JavascriptInterface public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (PackageManager.NameNotFoundException e) { return "0"; }
+        }
+        @JavascriptInterface public void update(String version, String sha) { runOnUiThread(() -> updater.start(version, sha)); }
+        @JavascriptInterface public void updateStop() { runOnUiThread(() -> updater.stop()); }
+        @JavascriptInterface public void updateAllow() { runOnUiThread(() -> updater.allow()); }
         /** Bildschirm während des Spiels anlassen */
         @JavascriptInterface public void awake(boolean on) {
             runOnUiThread(() -> {
@@ -176,6 +185,7 @@ public class MainActivity extends Activity implements SensorEventListener {
     protected void onActivityResult(int code, int result, Intent data) {
         super.onActivityResult(code, result, data);
         if (code == ASK_BT) checkBluetooth(false);
+        if (code == Updater.ASK) updater.allowed();
     }
 
     private void watchTilt(boolean on) {
@@ -233,6 +243,7 @@ public class MainActivity extends Activity implements SensorEventListener {
 
     @Override
     protected void onDestroy() {
+        updater.close();
         bt.stop();
         lan.stop();
         listen(false);

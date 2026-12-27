@@ -24,6 +24,7 @@ namespace WinterParty
         WebView2 web;
         int crashes;
         readonly LanLink lan;
+        readonly Updater updater;
         readonly ZipArchive game = new ZipArchive(new MemoryStream(Program.Resource("www.zip")));
         readonly string loader;
         bool full, leaving, ready;
@@ -36,9 +37,9 @@ namespace WinterParty
         const string Bridge = @"(() => {
   const w = window.chrome.webview, send = (...a) => w.postMessage(a.join('\n')); let address = '';
   const b = { address: () => address, awake: on => send('awake', on ? 1 : 0), send: (id, text) => send('send', id, text) };
-  for (const k of ['host', 'search', 'join', 'drop', 'stop', 'quit', 'window']) b[k] = (...a) => send(k, ...a);
+  for (const k of ['host', 'search', 'join', 'drop', 'stop', 'quit', 'window', 'update', 'updateStop']) b[k] = (...a) => send(k, ...a);
   const kept = KEPT; b.kept = k => kept[k] || ''; b.keep = (k, text) => { kept[k] = text; send('keep', k, text); };
-  window.LanBridge = b;
+  b.version = () => 'VERSION'; window.LanBridge = b;
   w.addEventListener('message', e => { const [type, id, ...text] = e.data.split('\n'); if (type === 'address') address = text[0]; else Net.onNative(type, +id, text.join('\n')); });
 })();";
 
@@ -54,6 +55,7 @@ namespace WinterParty
             Size = new Size(area.Width * 4 / 5, area.Height * 4 / 5);
             MinimumSize = new Size(660, 420);
             lan = new LanLink(ToPage, Program.Test != null);
+            updater = new Updater(ToPage, () => { if (IsHandleCreated) BeginInvoke((Action)Close); });
             if (Program.Test == null) FullScreen(true);
             else { StartPosition = FormStartPosition.Manual; FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; Bounds = new Rectangle(-6000, 0, 1280, 800); }
             Load += async (s, e) => await Begin();
@@ -97,7 +99,7 @@ namespace WinterParty
             core.NavigationStarting += (o, e) => { if (!e.Uri.StartsWith(Home, StringComparison.Ordinal)) e.Cancel = true; };
             core.ProcessFailed += (o, e) => { if (Program.Test != null) File.AppendAllText(Path.Combine(Program.Data, "log.txt"), DateTime.Now.ToString("T") + " " + e.ProcessFailedKind + " " + e.Reason + " " + e.ExitCode + " " + e.ProcessDescription + "\n"); if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited || e.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) BeginInvoke((Action)Restart); };
             web.PreviewKeyDown += (o, e) => { if (e.KeyCode == Keys.F11) FullScreen(!full); };
-            await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge.Replace("KEPT", Kept()));
+            await core.AddScriptToExecuteOnDocumentCreatedAsync(Bridge.Replace("VERSION", Updater.Version).Replace("KEPT", Kept()));
             core.Navigate(Home + "index.html");
             web.Focus();
         }
@@ -132,6 +134,7 @@ namespace WinterParty
             if (url.Scheme == "data" || url.Scheme == "blob") return;
             // Nur die Hörproben für „Guess the Song“ dürfen aus dem Internet kommen
             if (url.Scheme == "https" && (url.Host == "itunes.apple.com" || url.Host.EndsWith(".itunes.apple.com", StringComparison.Ordinal))) return;
+            if (url.Scheme == "https" && url.Host == "api.github.com" && url.AbsolutePath == "/repos/yannbull/WinterParty/releases/latest") return;   // Suche nach einer neuen Version
             string path = Uri.UnescapeDataString(url.AbsolutePath).TrimStart('/');
             ZipArchiveEntry file = e.Request.Uri.StartsWith(Home, StringComparison.Ordinal) ? game.GetEntry(path) ?? game.GetEntry(path.Replace('/', '\\')) : null;
             if (file == null) { e.Response = env.CreateWebResourceResponse(null, 404, "Not Found", ""); return; }
@@ -190,6 +193,8 @@ namespace WinterParty
                 case "awake": SetThreadExecutionState(x == "1" ? 0x80000003 : 0x80000000); break;   // Bildschirm während des Spiels anlassen
                 case "window": FullScreen(!full); break;
                 case "quit": Close(); break;
+                case "update": string[] u = x.Split('\n'); if (u.Length == 2) updater.Start(u[0], u[1]); break;
+                case "updateStop": updater.Stop(); break;
             }
         }
         [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);

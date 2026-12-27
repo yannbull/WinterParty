@@ -204,6 +204,7 @@ class Game {
     if (on) this.showHelp(); $('pause').hidden = !on; }
   // Zurück-Taste (Android). true = im Spiel behandelt, false = App darf schließen
   back() {
+    if (!$('update').hidden) { if (!$('updateno').hidden) $('updateno').click(); return true; }
     if (!$('sure').hidden) { $('sure').hidden = true; return true; }
     if (this.mode === 'title') { if (!$('training').hidden) { this.closeMinis(); return true; } if (!$('edit').hidden) { this.closeEdit(); return true; } return this.closeLan(); }
     if (!$('end').hidden) this.leaveEnd();
