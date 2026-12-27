@@ -2,7 +2,7 @@
 // Finale, Siegerehrung und Emojis.
 // Wie überall gilt fürs WLAN: Was den Spielstand ändert, nutzt Rng/pick(), reine Optik Math.random().
 'use strict';
-// Bonussterne der Siegerehrung, ausgelost wird immer nur einer: [Zählwert in stats, Name, Einheit, Zeichen und Text in der Auswahl]
+// Bonussterne der Siegerehrung: [Zählwert in stats, Name, Einheit, Zeichen und Text in der Auswahl]
 const BONUS = [['steps', 'Wandervogel', 'Felder gelaufen', '🥾', 'am weitesten gelaufen'], ['items', 'Item-Profi', 'Items benutzt', '🎒', 'die meisten Items'], ['bad', 'Pechvogel', 'Münzen durch Pech verloren', '🌧️', 'am meisten Pech gehabt']];
 
 const EXTRA = {
@@ -126,7 +126,7 @@ Object.assign(Game.prototype, {
     await Promise.all(wet.map(q => { q.node = BOARD.shore; const a = q.mesh.position.clone(), b = this.spot(q); return this.tween(1.4, t => { q.mesh.position.lerpVectors(a, b, t); q.mesh.position.y += Math.sin(t * Math.PI) * 5; q.mesh.body.rotation.y = t * Math.PI * 4; }).then(() => { q.mesh.body.rotation.y = 0; }); }));
     await this.wait(0.9); this.check(run); if (wet.length) { await Promise.all(wet.map(q => this.hurt(q, EXTRA.iceLoss))); this.check(run); await this.arrange(p); }
     $('card').hidden = true; this.wide = null;
-    for (let i = 0; i < STARS; i++) if (BOARD.ice.includes(s.stars[i])) { await this.moveStar(i, run); this.check(run); }
+    for (let i = 0; i < 2; i++) if (BOARD.ice.includes(s.stars[i])) { await this.moveStar(i, run); this.check(run); }
     this.follow(p); await this.wait(0.5); this.check(run);
   },
   async freezeLake(run) {
@@ -168,8 +168,8 @@ Object.assign(Game.prototype, {
     const c = { x: -4, z: 22.5 }, base = heightAt(c.x, c.z) + 0.05, all = this.players; this.focus = new THREE.Vector3(c.x, base, c.z); Sound.play('star');
     const jump = (p, b, d, high) => { const a = p.mesh.position.clone(); this.turnTo(p, 0); return this.tween(d, t => { p.mesh.position.lerpVectors(a, b, t); p.mesh.position.y += Math.sin(t * Math.PI) * high; }); };
     await Promise.all(all.map((p, i) => { const x = c.x + (i - (all.length - 1) / 2) * (all.length > 4 ? 1.8 : 2); return jump(p, new THREE.Vector3(x, Math.max(base, heightAt(x, c.z)), c.z), 1.4, 5); })); this.check(run);
-    const open = BONUS.filter(b => !this.state.noBonus.includes(b[0]) && all.some(p => p.stats[b[0]])), extra = open.length ? [pick(open)] : [];   // nur einer, sonst zählen sie mehr als die gekauften Sterne
-    this.showCard('Siegerehrung', extra.length ? 'Jetzt gibt es noch einen Bonusstern!' : 'Wer hat gewonnen?'); await this.wait(2.4); this.check(run);
+    const extra = BONUS.filter(b => !this.state.noBonus.includes(b[0]));
+    this.showCard('Siegerehrung', extra.length === 0 ? 'Wer hat gewonnen?' : extra.length === 1 ? 'Jetzt gibt es noch einen Bonusstern!' : 'Jetzt gibt es noch Bonussterne!'); await this.wait(2.4); this.check(run);
     for (const [key, title, unit] of extra) {
       const best = Math.max(...all.map(p => p.stats[key])); if (!best) continue; const who = all.filter(p => p.stats[key] === best);
       this.showCard(title, `Wer hat die meisten ${unit.split(' ')[0]} ${unit.split(' ').slice(1).join(' ')}?`); Sound.play('roll'); await this.wait(2); this.check(run);

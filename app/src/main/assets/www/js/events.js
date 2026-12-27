@@ -79,7 +79,7 @@ Object.assign(Game.prototype, {
       await this.card('Schneeballschlacht', `${p.name} zielt auf ${q.name}. Ein Treffer bringt bis zu fünf Münzen.`, p, run); return this.snowballs(p, q, run);
     }
     if (kind === 'storm') { await this.card('Schneesturm', 'Alle anderen verlieren drei Münzen im Schnee.', p, run); return this.blizzard(p, others, run); }
-    if (kind === 'star') { await this.card('Sternschnuppe', 'Ein Stern fliegt an einen neuen Ort.', p, run); await this.moveStar(Math.floor(Rng.next() * STARS), run, true); this.follow(p); return this.wait(0.5); }
+    if (kind === 'star') { await this.card('Sternschnuppe', 'Ein Stern fliegt an einen neuen Ort.', p, run); await this.moveStar(Math.floor(Rng.next() * 2), run, true); this.follow(p); return this.wait(0.5); }
     const q = pick(others); await this.card('Platztausch', `${p.name} und ${q.name} tauschen die Plätze.`, p, run); return this.swapPlaces(p, q, run);
   },
 

@@ -25,7 +25,7 @@ const saves = {
 const pick = list => list[Math.floor(Rng.next() * list.length)];   // Rng: auf allen Geräten gleich, siehe net.js
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 
-const STARS = 3, STAR_GAP = 14, STAR_NEXT = 8;   // Anzahl der Sterne auf der Karte, ihr Mindestabstand und Mindestweg bis zum neuen Stern, in Feldern
+const STAR_GAP = 14, STAR_NEXT = 8;   // Mindestabstand der beiden Sterne und Mindestweg bis zum neuen Stern, in Feldern
 
 class Game {
   constructor() {
@@ -40,7 +40,7 @@ class Game {
     this.map = { x: BOARD.view.x, z: BOARD.view.z, zoom: 1 };
     this.labels = [];
     this.previews = []; this.editing = null;
-    this.world.placeStar(0, 37); this.world.placeStar(1, 41); this.world.placeStar(2, 58);
+    this.world.placeStar(0, 37); this.world.placeStar(1, 41);
     this.visit = makeSleigh(true); this.visit.visible = false; this.world.scene.add(this.visit);
     this.props = []; this.turnNo = 1; this.step = 0; this.fixes = 0;
     this.applyExtras(); this.bindUI(); this.setupTraining(); this.setupLooks(); this.setupEmotes(); this.setupMenu(); this.setupLan(); this.setupRejoin();
@@ -234,12 +234,10 @@ class Game {
     const list = this.kinds.map((k, i) => ({ ...this.looks[i], isBot: k === 'bot', coins: RULES.startCoins, stars: 0, node: 0, double: false, shield: 0, mirror: 0, frozen: 0, items: [], on: k !== 'aus' })).filter(p => p.on);
     this.begin({ players: list, round: 1, turn: 0, order: null, rounds: this.rounds, off: this.offNow(this.off), noBonus: [...this.noBonus], old: MiniGames.history(), stars: this.newStars() });
   }
-  newStars(first = pick(BOARD.starSpots.filter(s => BOARD.distance(0, s) >= 8))) { return this.fillStars([first]); }
-  // Fehlende Sterne ergänzen, auch bei Spielständen aus der Zeit mit zwei Sternen. taken: Felder, auf denen Figuren stehen
-  fillStars(stars, taken = []) { const s = [...stars]; while (s.length < STARS) s.push(this.starSpot(BOARD.starSpots.filter(id => !s.includes(id) && !taken.includes(id)), s, 0)); return s; }
-  // Zufälliger Platz weit weg von den anderen Sternen und nicht direkt vor der Nase: from ist der Start oder der Ort, an dem gerade gekauft wurde
-  starSpot(list, others, from) {
-    const far = new Map(list.map(id => [id, Math.min(...others.map(o => BOARD.gap(id, o)), BOARD.distance(from, id) + STAR_GAP - STAR_NEXT)])), best = Math.min(STAR_GAP, Math.max(...far.values()));
+  newStars(first = pick(BOARD.starSpots.filter(s => BOARD.distance(0, s) >= 8))) { return [first, this.starSpot(BOARD.starSpots.filter(s => s !== first), first, 0)]; }
+  // Zufälliger Platz weit weg vom anderen Stern und nicht direkt vor der Nase: from ist der Start oder der Ort, an dem gerade gekauft wurde
+  starSpot(list, other, from) {
+    const far = new Map(list.map(id => [id, Math.min(BOARD.gap(id, other), BOARD.distance(from, id) + STAR_GAP - STAR_NEXT)])), best = Math.min(STAR_GAP, Math.max(...far.values()));
     return pick(list.filter(id => far.get(id) >= best));
   }
   starDistance(from) { return Math.min(...this.state.stars.map(s => BOARD.distance(from, s))); }
@@ -247,7 +245,7 @@ class Game {
   begin(s) {
     this.reset(); const run = this.run; this.turnNo = 1; $('emobtn').hidden = !Net.role; $('emotes').hidden = true;
     this.previews.forEach(m => { m.visible = false; });
-    this.state = { round: s.round, turn: s.turn, rounds: s.rounds, stars: this.fillStars(s.stars || this.newStars(s.star), s.players.map(p => p.node)), snowman: s.snowman ?? EXTRA.frostStart, ice: s.ice || { wear: 0, closed: 0 }, traps: s.traps || [], tolls: s.tolls || [], finale: !!s.finale, mini: [...(s.mini || [])], off: s.off || [], noBonus: s.noBonus || [], old: s.old || [] };
+    this.state = { round: s.round, turn: s.turn, rounds: s.rounds, stars: s.stars ? s.stars.slice(0, 2) : this.newStars(s.star), snowman: s.snowman ?? EXTRA.frostStart, ice: s.ice || { wear: 0, closed: 0 }, traps: s.traps || [], tolls: s.tolls || [], finale: !!s.finale, mini: [...(s.mini || [])], off: s.off || [], noBonus: s.noBonus || [], old: s.old || [] };
     this.players = s.players.map((p, index) => {
       const c = CHARACTERS[p.char], hat = HATS[p.hat] ? p.hat : defaultHat(p.char), mesh = makeCharacter(c.id, c.color, hat); this.world.scene.add(mesh);
       return { index, char: p.char, hat, stats: { ...newStats(), ...p.stats }, name: p.name || c.name, id: p.id, local: Net.role ? p.id === Net.id : !p.isBot, away: !!p.away, character: c.id, color: c.color, isBot: p.isBot, coins: p.coins, stars: p.stars, node: p.node, double: p.double, shield: p.shield || 0, mirror: p.mirror || 0, frozen: p.frozen || 0, items: (p.items || []).map(id => (ITEMS[id] ? id : 'doppel')), mesh };   // alte Spielstände: Den Wunschwürfel gibt es nicht mehr
@@ -545,7 +543,7 @@ class Game {
   }
   async moveStar(i, run, fly) {
     const s = this.state.stars, g = this.world.stars[i], from = g.position.clone();
-    s[i] = this.starSpot(BOARD.starSpots.filter(id => !s.includes(id) && !BOARD.blocked.has(id) && !this.players.some(p => p.node === id)), s.filter((_, k) => k !== i), s[i]);
+    s[i] = this.starSpot(BOARD.starSpots.filter(id => !s.includes(id) && !BOARD.blocked.has(id) && !this.players.some(p => p.node === id)), s[1 - i], s[i]);
     const n = BOARD.nodes[s[i]];
     if (fly) await this.shootStar(g, from, n, run);
     this.world.placeStar(i, n.id); this.focus = new THREE.Vector3(n.x, n.top, n.z);

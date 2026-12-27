@@ -766,7 +766,7 @@ class World {
   }
 
   star() {
-    this.stars = [0, 1, 2].map(i => {
+    this.stars = [0, 1].map(i => {
       const g = new THREE.Group(), s = g.star = starMesh(0.95); s.position.y = 3.1; g.add(s);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.13, 8, 40), new THREE.MeshBasicMaterial({ color: 0xffc62e })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.3; g.add(ring);
       const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.45, 9, 24, 1, true), new THREE.ShaderMaterial({

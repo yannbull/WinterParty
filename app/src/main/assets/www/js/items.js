@@ -46,7 +46,7 @@ for (const id in ITEMS) {
   img.onload = () => { tex.needsUpdate = true; }; img.src = 'data:image/svg+xml,' + encodeURIComponent(ITEMS[id].svg);
 }
 const ITEM_IDS = Object.keys(ITEMS);
-// Häufigkeit auf Item-Feldern und im Shop, starke Items sind selten. Den Sternschlitten hat der Shop immer
+// Häufigkeit auf Item-Feldern und im Shop, starke Items sind selten
 const ITEM_WEIGHT = { doppel: 6, ball: 6, magnet: 2, tausch: 3, falle: 4, schluessel: 3, schild: 2, schlitten: 1, handschuh: 4, eisblock: 4, rentier: 3, wunder: 5, duell: 3, maut: 3, kompass: 2, spiegel: 2 };
 const SHOP_WEIGHT = { ...ITEM_WEIGHT, magnet: 4 };   // im Shop kostet der Magnet genug, darum liegt er dort öfter
 const drawItem = (ids, weight = ITEM_WEIGHT) => { let r = Rng.next() * ids.reduce((a, id) => a + weight[id], 0); return ids.find(id => (r -= weight[id]) < 0) || ids[0]; };
@@ -89,7 +89,7 @@ Object.assign(Game.prototype, {
   },
 
   async shop(p, run) {
-    const stock = ['schlitten']; while (stock.length < 3) stock.push(drawItem(ITEM_IDS.filter(id => !stock.includes(id)), SHOP_WEIGHT));
+    const stock = []; while (stock.length < 3) stock.push(drawItem(ITEM_IDS.filter(id => !stock.includes(id)), SHOP_WEIGHT));
     const cheap = Math.min(...stock.map(id => ITEMS[id].price)); Sound.play('bells'); this.turnTo(p, 0);
     if (p.items.length >= MAX_ITEMS || p.coins < cheap) {
       this.showCard('Shop', p.items.length >= MAX_ITEMS ? `${p.name} hat keinen Platz mehr im Inventar.` : `${p.name} hat zu wenig Münzen zum Einkaufen.`);
@@ -98,7 +98,7 @@ Object.assign(Game.prototype, {
     while (stock.length && p.items.length < MAX_ITEMS) {
       const can = stock.filter(id => ITEMS[id].price <= p.coins); if (!can.length) break;
       const auto = () => {   // Computer kauft höchstens ein Item und spart auf nahe Sterne
-        const left = p.coins - (this.starDistance(p.node) < 9 ? this.starPrice() : 4), ok = can.filter(id => ITEMS[id].price <= (id === 'schlitten' ? p.coins - this.starPrice() : left));   // der Schlitten lohnt nur, wenn danach noch Geld für den Stern da ist
+        const left = p.coins - (this.starDistance(p.node) < 9 ? this.starPrice() : 4), ok = can.filter(id => ITEMS[id].price <= left);
         return ok.length ? pick(ok) : null;
       };
       if (p.isBot) { this.note(`${p.name} stöbert im Shop`); await this.wait(1); this.check(run); $('action').replaceChildren(); }
