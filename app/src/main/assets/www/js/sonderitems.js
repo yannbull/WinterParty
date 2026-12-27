@@ -149,9 +149,9 @@ Object.assign(Game.prototype, {
   // Wer ist diesem Stern am nächsten? [Figur, Felder]
   nearStar(star) { return this.players.map(q => [q, BOARD.distance(q.node, star)]).reduce((a, b) => (b[1] < a[1] ? b : a)); },
   async compass(p, others, run) {
-    const stars = this.state.stars, risk = s => Math.min(...others.map(q => BOARD.distance(q.node, s) + (q.coins >= this.starPrice() ? 0 : 12))), auto = () => (risk(stars[1]) < risk(stars[0]) ? 1 : 0); let marks = []; this.toggleMap(false);
+    const stars = this.state.stars, risk = s => Math.min(...others.map(q => BOARD.distance(q.node, s) + (q.coins >= this.starPrice() ? 0 : 12))), auto = () => stars.reduce((a, s, i) => (risk(s) < risk(stars[a]) ? i : a), 0); let marks = []; this.toggleMap(false);
     if (!p.isBot) { this.wide = this.viewOf(stars.map(id => ({ position: BOARD.nodes[id] }))); await this.wait(0.7); this.check(run); }
     const ask = () => new Promise(done => { this.note('Welcher Stern soll wegfliegen?'); marks = stars.map((id, i) => { const b = this.button('', 'way'), s = document.createElement('small'), n = BOARD.nodes[id], [q, d] = this.nearStar(id); b.append('Dieser Stern', s); s.textContent = `${q.name} in ${d} ${d === 1 ? 'Feld' : 'Feldern'}`; b.onclick = () => { Sound.play('tap'); done(i); }; return this.label(b, new THREE.Vector3(n.x, n.top + 1.4, n.z), true); }); });
-    const i = await this.decide(p, ask, auto, [0, 1], run); this.check(run); marks.forEach(l => this.unlabel(l)); $('action').replaceChildren(); this.wide = null; await this.moveStar(i, run, true); this.check(run); this.follow(p); await this.wait(0.5);
+    const i = await this.decide(p, ask, auto, stars.map((_, i) => i), run); this.check(run); marks.forEach(l => this.unlabel(l)); $('action').replaceChildren(); this.wide = null; await this.moveStar(i, run, true); this.check(run); this.follow(p); await this.wait(0.5);
   }
 });

@@ -20,7 +20,7 @@ const Rng = {
 };
 
 const Net = {
-  PROTO: 45,           // erhöhen, wenn alte und neue App-Versionen nicht mehr zusammenpassen
+  PROTO: 46,           // erhöhen, wenn alte und neue App-Versionen nicht mehr zusammenpassen
   bridge: window.LanBridge || null,
   role: null,          // null | 'host' | 'guest'
   phase: 'lobby',      // lobby | game | over

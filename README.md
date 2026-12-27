@@ -113,7 +113,7 @@ Lawine: alle im markierten Gebiet verlieren 5 Münzen und rutschen zwei Felder z
 Schneekanone: beschießt fünf Felder, Getroffene verlieren 5 Münzen.
 Schlittentaxi: kostenlos zu einer anderen Haltestelle fliegen.
 Sack mit Fragezeichen: ein zufälliges Item. Einkaufstasche: Shop, öffnet auch beim Vorbeigehen.
-Es liegen immer zwei Sterne aus. Einer kostet 25 Münzen und zieht danach um.
+Es liegen immer drei Sterne aus (STARS in game.js). Einer kostet 25 Münzen und zieht danach um.
 Die Sterne liegen immer weit auseinander: Mindestabstände STAR_GAP und STAR_NEXT stehen in game.js.
 
 ## Minispiele
@@ -126,7 +126,7 @@ Vor jedem Minispiel kann man statt "Los geht's" eine Testrunde wählen. Will das
 Über "Minispiele" auf dem Titelbild lassen sich einzelne abwählen oder üben, im WLAN wählt der Host in der Lobby aus. Spielen mehrere an einem Gerät, bekommt jeder einen eigenen Bereich zum Steuern.
 
 „Guess the Song“ braucht Internet: Die Hörproben kommen beim Spielen direkt von Apple (iTunes-Suche). Es liegt keine Musik im Projekt, und die App speichert keine. Ohne Internet kommt das Spiel nicht vor.
-Vor jedem Spielstart fragt die App, welche Minispiele und welche Bonussterne vorkommen sollen.
+Vor jedem Spielstart fragt die App, welche Minispiele und welche Bonussterne vorkommen können.
 
 ## Items
 Höchstens fünf im Inventar, eines pro Zug vor dem Würfeln: Doppelwürfel, Schneeball,
@@ -135,14 +135,14 @@ und wehrt darin einen Treffer ab. Der Schneeball kostet die getroffene Figur bis
 Der Münzmagnet nimmt allen je 5 Münzen oder einer Figur so viel wie von allen zusammen.
 Dazu die ausgefallenen: Diebeshandschuh, Eisblock, Rentier-Entführung, Wundertüte, Duell-Glocke (Minispiel zu zweit),
 Mautschranke, Sternenkompass und Spiegel. Ihr Ablauf steht in sonderitems.js.
-Namen, Preise und Häufigkeit stehen in items.js.
+Namen, Preise und Häufigkeit stehen in items.js. Den Sternschlitten hat der Shop immer, dazu zwei zufällige Items.
 
 ## Extras
 - Frostkopf: ein Schneemann, der nach jeder Runde weiterzieht und Münzen schenkt oder nimmt.
 - Geheimgang: zwei Höhlen im Gebirge, Zutritt nur mit Schlüssel, mit Schatztruhe.
 - Brüchiges Eis: Beim zweiten Überqueren bricht der See und ist drei Runden gesperrt.
 - Finale: In den letzten drei Runden ist es Nacht, Münzfelder zählen doppelt, Sterne kosten nur 12 Münzen.
-- Siegerehrung: Bonussterne für die meisten Schritte, die meisten Items und das größte Pech.
+- Siegerehrung: Einer von drei Bonussternen wird ausgelost, für die meisten Schritte, die meisten Items oder das größte Pech.
 - Emojis im WLAN, acht Figuren und acht Mützen, alles von Anfang an dabei.
 Die Zahlen dazu stehen in EXTRA (extras.js).
 
